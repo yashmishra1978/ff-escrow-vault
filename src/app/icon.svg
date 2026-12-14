@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="vaultGold" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="vaultCore" x1="20" y1="16" x2="44" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#09090b"/>
+  <path d="M32 6L54 16V31C54 45.2 44.6 56.4 32 60C19.4 56.4 10 45.2 10 31V16L32 6Z" fill="#121216" stroke="url(#vaultGold)" stroke-width="3"/>
+  <circle cx="32" cy="32" r="13" stroke="url(#vaultGold)" stroke-width="2.2" stroke-dasharray="4 3"/>
+  <path d="M32 21C35.5 25.5 38 28.5 38 33C38 36.8 35.3 40 32 40C28.7 40 26 36.8 26 33C26 30.8 27 28.8 28.5 27C28.3 29.2 29.5 30.5 31 30.5C30.2 27.5 30.8 24.2 32 21Z" fill="url(#vaultCore)"/>
+</svg>

@@ -1,0 +1,881 @@
+'use client';
+
+import { useEffect, useState, useCallback } from 'react';
+import {
+  Shield,
+  PlusCircle,
+  MessageSquare,
+  Search,
+  LogIn,
+  LogOut,
+  CheckCircle,
+  Clock,
+  XCircle,
+  Eye,
+  X,
+  Lock,
+  Loader2,
+  Play,
+  UserCheck,
+  Layers,
+  Scale,
+  AlertTriangle,
+  ShoppingBag,
+} from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
+import { Deal, Listing, Profile } from '@/types/marketplace';
+import SellIdForm from './SellIdForm';
+import OfferModal from './OfferModal';
+import AdminPanel from './AdminPanel';
+import DealRoom from './DealRoom';
+import TermsModal from './TermsModal';
+import BrandLogo from './BrandLogo';
+
+interface MarketplaceAppProps {
+  initialListings: Listing[];
+}
+
+const ADMIN_EMAILS = ['yashmishrabolte@gmail.com', 'yashmishrabolteemail@gmail.com'];
+const isVideoUrl = (url: string) => /\.(mp4|webm|mov|m4v|ogg)(\?.*)?$/i.test(url);
+
+export default function MarketplaceApp({ initialListings }: MarketplaceAppProps) {
+  const supabase = createClient();
+  const [activeTab, setActiveTab] = useState<'market' | 'sell' | 'deals' | 'admin'>('market');
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [listings, setListings] = useState<Listing[]>(initialListings);
+  const [myListings, setMyListings] = useState<Listing[]>([]);
+  const [myDeals, setMyDeals] = useState<Deal[]>([]);
+  const [search, setSearch] = useState('');
+  const [offerTarget, setOfferTarget] = useState<{ listing: Listing; mode: 'buy' | 'offer' } | null>(null);
+  const [galleryListing, setGalleryListing] = useState<Listing | null>(null);
+  const [activeDealId, setActiveDealId] = useState<string | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showTermsModal, setShowTermsModal] = useState(false);
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
+
+  const loadData = useCallback(async () => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    const user = session?.user ?? null;
+    let currentProfile: Profile | null = null;
+
+    if (user && user.email) {
+      const isAdminEmail = ADMIN_EMAILS.includes(user.email.toLowerCase());
+      const { data: prof } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (prof) {
+        currentProfile = prof as Profile;
+      } else {
+        const cleanBase = user.email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '').slice(0, 10) || 'PLAYER';
+        const fallbackHandle = `@${cleanBase.toUpperCase()}_${Math.floor(100 + Math.random() * 899)}`;
+        const { data: created } = await supabase
+          .from('profiles')
+          .upsert({
+            id: user.id,
+            email: user.email,
+            username: fallbackHandle,
+            avatar_url: '',
+            role: isAdminEmail ? 'admin' : 'user',
+          })
+          .select('*')
+          .single();
+
+        currentProfile = (created as Profile) || {
+          id: user.id,
+          email: user.email,
+          username: fallbackHandle,
+          avatar_url: '',
+          role: isAdminEmail ? 'admin' : 'user',
+          created_at: new Date().toISOString(),
+        };
+      }
+      setProfile(currentProfile);
+    } else {
+      setProfile(null);
+    }
+
+    const { data: pubListings } = await supabase
+      .from('listings')
+      .select('*, seller:profiles(*)')
+      .in('status', ['approved', 'sold'])
+      .order('created_at', { ascending: false });
+
+    if (pubListings) setListings(pubListings as Listing[]);
+
+    if (currentProfile) {
+      const [{ data: mine }, { data: dealsData }] = await Promise.all([
+        supabase
+          .from('listings')
+          .select('*')
+          .eq('seller_id', currentProfile.id)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('deals')
+          .select(
+            '*, listing:listings(*), buyer:profiles!deals_buyer_id_fkey(*), seller:profiles!deals_seller_id_fkey(*)'
+          )
+          .or(`buyer_id.eq.${currentProfile.id},seller_id.eq.${currentProfile.id}`)
+          .order('updated_at', { ascending: false }),
+      ]);
+
+      if (mine) setMyListings(mine as Listing[]);
+      if (dealsData) setMyDeals(dealsData as Deal[]);
+    }
+  }, [supabase]);
+
+  useEffect(() => {
+    loadData();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
+      loadData();
+    });
+    return () => subscription.unsubscribe();
+  }, [loadData, supabase]);
+
+  const handleEmailPasswordAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthLoading(true);
+
+    try {
+      const cleanEmail = authEmail.trim();
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password: authPassword,
+      });
+
+      if (!signInError && signInData.session) {
+        setShowAuthModal(false);
+        setAuthEmail('');
+        setAuthPassword('');
+        await loadData();
+        return;
+      }
+
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password: authPassword,
+      });
+
+      if (signUpError) {
+        setAuthError(signUpError.message);
+        return;
+      }
+
+      if (signUpData.session) {
+        setShowAuthModal(false);
+        setAuthEmail('');
+        setAuthPassword('');
+        await loadData();
+      } else {
+        setAuthError('Please disable "Confirm email" in Supabase Auth settings and try again.');
+      }
+    } catch (err: unknown) {
+      setAuthError(err instanceof Error ? err.message : 'Login failed');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    setAuthError('');
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+      },
+    });
+    if (error) setAuthError(error.message);
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    setProfile(null);
+    setActiveTab('market');
+    setActiveDealId(null);
+  };
+
+  const triggerBuyOrOffer = (item: Listing, mode: 'buy' | 'offer') => {
+    if (!profile) {
+      setShowAuthModal(true);
+      return;
+    }
+    setGalleryListing(null);
+    setOfferTarget({ listing: item, mode });
+  };
+
+  const filteredListings = listings.filter((item) => {
+    const q = search.toLowerCase();
+    if (!q) return true;
+    return (
+      item.title.toLowerCase().includes(q) ||
+      item.ff_uid.toLowerCase().includes(q) ||
+      (item.description || '').toLowerCase().includes(q)
+    );
+  });
+
+  const openProtectedTab = (tab: 'sell' | 'deals') => {
+    if (!profile) {
+      setShowAuthModal(true);
+      return;
+    }
+    setActiveDealId(null);
+    setActiveTab(tab);
+  };
+
+  return (
+    <div className="min-h-screen vault-grid-bg text-zinc-100 flex flex-col justify-between relative overflow-x-hidden">
+      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+        <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[680px] h-[280px] rounded-full bg-amber-400/10 blur-[120px]" />
+        <div className="absolute bottom-0 right-0 w-[420px] h-[260px] rounded-full bg-emerald-500/5 blur-[120px]" />
+      </div>
+
+      <div className="relative z-10">
+        <header className="sticky top-0 z-40 bg-[#09090d]/85 backdrop-blur-xl border-b border-amber-400/15 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
+          <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <button
+              onClick={() => {
+                setActiveDealId(null);
+                setActiveTab('market');
+              }}
+              className="text-left cursor-pointer"
+            >
+              <BrandLogo />
+            </button>
+
+            <nav className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <button
+                onClick={() => {
+                  setActiveDealId(null);
+                  setActiveTab('market');
+                }}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+                  activeTab === 'market' && !activeDealId
+                    ? 'bg-amber-400 text-zinc-950 shadow-[0_0_20px_rgba(250,204,21,0.25)]'
+                    : 'text-zinc-300 hover:bg-zinc-900/90'
+                }`}
+              >
+                Marketplace
+              </button>
+
+              <button
+                onClick={() => openProtectedTab('sell')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
+                  activeTab === 'sell'
+                    ? 'bg-amber-400 text-zinc-950 shadow-[0_0_20px_rgba(250,204,21,0.25)]'
+                    : 'text-zinc-300 hover:bg-zinc-900/90'
+                }`}
+              >
+                <PlusCircle className="w-3.5 h-3.5" /> Sell Your ID
+              </button>
+
+              <button
+                onClick={() => openProtectedTab('deals')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
+                  activeTab === 'deals' || activeDealId
+                    ? 'bg-amber-400 text-zinc-950 shadow-[0_0_20px_rgba(250,204,21,0.25)]'
+                    : 'text-zinc-300 hover:bg-zinc-900/90'
+                }`}
+              >
+                <MessageSquare className="w-3.5 h-3.5" /> My Deals
+                {myDeals.length > 0 && (
+                  <span className="bg-zinc-950 text-amber-400 px-1.5 py-0.5 rounded-full text-[10px]">
+                    {myDeals.length}
+                  </span>
+                )}
+              </button>
+
+              <button
+                onClick={() => setShowTermsModal(true)}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 text-zinc-300 hover:bg-zinc-900/90 transition"
+              >
+                <Scale className="w-3.5 h-3.5 text-amber-400" /> Terms & Rules
+              </button>
+
+              {profile?.role === 'admin' && (
+                <button
+                  onClick={() => {
+                    setActiveDealId(null);
+                    setActiveTab('admin');
+                  }}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition ${
+                    activeTab === 'admin'
+                      ? 'bg-emerald-400 text-zinc-950 border-emerald-400'
+                      : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/20'
+                  }`}
+                >
+                  <Shield className="w-3.5 h-3.5" /> Admin
+                </button>
+              )}
+
+              {profile ? (
+                <div className="flex items-center gap-2 pl-2 border-l border-zinc-800">
+                  <span className="text-xs font-semibold text-amber-300/90">
+                    {profile.username}
+                  </span>
+                  <button
+                    onClick={handleLogout}
+                    title="Logout"
+                    className="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white border border-zinc-800"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setShowAuthModal(true)}
+                  className="bg-zinc-900 hover:bg-zinc-800 border border-amber-400/30 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5"
+                >
+                  <LogIn className="w-3.5 h-3.5 text-amber-400" /> Login
+                </button>
+              )}
+            </nav>
+          </div>
+        </header>
+
+        <main className="max-w-6xl mx-auto px-4 py-8">
+          {activeDealId && profile ? (
+            <DealRoom
+              dealId={activeDealId}
+              currentUser={profile}
+              onBack={() => {
+                setActiveDealId(null);
+                loadData();
+              }}
+            />
+          ) : activeTab === 'sell' && profile ? (
+            <SellIdForm
+              userProfile={profile}
+              onSuccess={() => {
+                loadData();
+                setActiveTab('deals');
+              }}
+              onOpenTerms={() => setShowTermsModal(true)}
+            />
+          ) : activeTab === 'admin' && profile?.role === 'admin' ? (
+            <AdminPanel
+              adminProfile={profile}
+              onRefreshAll={loadData}
+              onOpenDeal={(id) => setActiveDealId(id)}
+            />
+          ) : activeTab === 'deals' && profile ? (
+            <div className="space-y-8">
+              <div>
+                <h2 className="text-xl font-bold text-white mb-4">My Live Escrow Deals ({myDeals.length})</h2>
+                {myDeals.length === 0 ? (
+                  <div className="bg-zinc-900/80 backdrop-blur-md border border-zinc-800 rounded-2xl p-8 text-center text-sm text-zinc-400">
+                    No active deals yet. Click Buy Now or Make Offer on any marketplace listing, or list your own Free Fire ID.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {myDeals.map((d) => {
+                      const isBuyer = d.buyer_id === profile.id;
+                      return (
+                        <div
+                          key={d.id}
+                          className="bg-zinc-900/85 backdrop-blur-md border border-zinc-800 hover:border-amber-400/30 rounded-2xl p-5 flex flex-col justify-between gap-4 transition"
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-2 mb-2">
+                              <span className="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-400">
+                                {isBuyer ? 'Buying' : 'Selling'} • {d.status.replace('_', ' ')}
+                              </span>
+                              <span className="text-xs text-zinc-400">Step {d.escrow_step}/2</span>
+                            </div>
+                            <h3 className="font-bold text-white">{d.listing?.title}</h3>
+                            <p className="text-xs text-zinc-400 mt-1">
+                              Price: <strong className="text-white">{'\u20B9'}{d.offer_amount.toLocaleString('en-IN')}</strong> •{' '}
+                              {isBuyer
+                                ? `Total Payable: \u20B9${d.buyer_total.toLocaleString('en-IN')}`
+                                : `Net Payout: \u20B9${d.seller_payout.toLocaleString('en-IN')}`}
+                            </p>
+                          </div>
+
+                          <button
+                            onClick={() => setActiveDealId(d.id)}
+                            className="w-full bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold text-xs py-2.5 rounded-xl flex items-center justify-center gap-1.5"
+                          >
+                            <MessageSquare className="w-4 h-4" /> Enter Live Deal Room
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h2 className="text-xl font-bold text-white mb-4">My Submitted IDs ({myListings.length})</h2>
+                {myListings.length === 0 ? (
+                  <p className="text-sm text-zinc-500">You have not submitted any IDs yet.</p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {myListings.map((item) => (
+                      <div
+                        key={item.id}
+                        className="bg-zinc-900/85 backdrop-blur-md border border-zinc-800 rounded-2xl p-4 flex items-center justify-between gap-3"
+                      >
+                        <div>
+                          <p className="font-bold text-white text-sm">{item.title}</p>
+                          <p className="text-xs text-zinc-400 mt-0.5">
+                            UID: {item.ff_uid} • {'\u20B9'}{item.price.toLocaleString('en-IN')}
+                          </p>
+                          {item.status === 'rejected' && item.rejection_reason && (
+                            <p className="text-xs text-rose-400 mt-1">Reason: {item.rejection_reason}</p>
+                          )}
+                        </div>
+                        <span
+                          className={`text-xs font-bold uppercase px-3 py-1 rounded-full flex items-center gap-1 ${
+                            item.status === 'approved'
+                              ? 'bg-emerald-500/15 text-emerald-400'
+                              : item.status === 'rejected'
+                              ? 'bg-rose-500/15 text-rose-400'
+                              : item.status === 'sold'
+                              ? 'bg-zinc-800 text-zinc-300'
+                              : 'bg-amber-400/15 text-amber-300'
+                          }`}
+                        >
+                          {item.status === 'approved' && <CheckCircle className="w-3.5 h-3.5" />}
+                          {item.status === 'pending' && <Clock className="w-3.5 h-3.5" />}
+                          {item.status === 'rejected' && <XCircle className="w-3.5 h-3.5" />}
+                          {item.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <div className="relative overflow-hidden bg-gradient-to-br from-[#121218] via-[#0e0e13] to-amber-950/35 border border-amber-400/20 rounded-3xl p-6 sm:p-9 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
+                <svg
+                  viewBox="0 0 200 200"
+                  fill="none"
+                  className="pointer-events-none absolute -right-10 -bottom-12 w-72 h-72 opacity-[0.07] text-amber-400"
+                >
+                  <circle cx="100" cy="100" r="90" stroke="currentColor" strokeWidth="4" />
+                  <circle cx="100" cy="100" r="68" stroke="currentColor" strokeWidth="3" strokeDasharray="10 8" />
+                  <circle cx="100" cy="100" r="42" stroke="currentColor" strokeWidth="4" />
+                  <line x1="100" y1="6" x2="100" y2="194" stroke="currentColor" strokeWidth="2" />
+                  <line x1="6" y1="100" x2="194" y2="100" stroke="currentColor" strokeWidth="2" />
+                </svg>
+
+                <div className="space-y-2.5 max-w-xl relative z-10">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 bg-amber-400/10 border border-amber-400/30 px-3 py-1 rounded-full">
+                    <Shield className="w-3.5 h-3.5" /> Official Escrow Vault • Admin Verified
+                  </span>
+                  <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                    Buy & Sell Verified Free Fire Accounts Safely
+                  </h1>
+                  <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                    Every account is manually reviewed before listing. Buy instantly at the asking price or submit an offer from 70% minimum inside our 2-Step Binding Escrow Deal Room.
+                  </p>
+                </div>
+
+                <div className="relative w-full lg:w-80 z-10">
+                  <Search className="w-4 h-4 text-amber-400/70 absolute left-3.5 top-3.5" />
+                  <input
+                    type="text"
+                    placeholder="Search UID, Google, Fake Mail..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="w-full bg-zinc-950/90 border border-zinc-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400 shadow-inner"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="bg-zinc-900/75 backdrop-blur-md border border-zinc-800/90 rounded-2xl p-4 flex items-start gap-3">
+                  <Shield className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-white">Seller Ownership Responsibility</p>
+                    <p className="text-zinc-400 mt-0.5">
+                      Sellers must list only unbanned, rightful accounts and complete recovery removal in Step 1.
+                    </p>
+                  </div>
+                </div>
+                <div className="bg-zinc-900/75 backdrop-blur-md border border-zinc-800/90 rounded-2xl p-4 flex items-start gap-3">
+                  <Lock className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-white">Buyer Verification Responsibility</p>
+                    <p className="text-zinc-400 mt-0.5">
+                      Buyers must inspect vault media before buying and secure credentials immediately in Step 2.
+                    </p>
+                  </div>
+                </div>
+                <div className="bg-zinc-900/75 backdrop-blur-md border border-zinc-800/90 rounded-2xl p-4 flex items-start gap-3">
+                  <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-white">Strict Deal Room Policy</p>
+                    <p className="text-zinc-400 mt-0.5">
+                      Off-platform phone/WhatsApp deals are unsupported.{' '}
+                      <button
+                        onClick={() => setShowTermsModal(true)}
+                        className="text-amber-400 underline hover:text-amber-300 font-semibold"
+                      >
+                        Read full Terms
+                      </button>
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {filteredListings.length === 0 ? (
+                <div className="bg-zinc-900/75 backdrop-blur-md border border-zinc-800 rounded-2xl p-12 text-center">
+                  <p className="text-zinc-300 font-semibold">No approved listings are live right now.</p>
+                  <p className="text-xs text-zinc-500 mt-1">
+                    Click “Sell Your ID” to submit your Free Fire account for verification.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {filteredListings.map((item) => {
+                    const isSold = item.status === 'sold';
+                    const isOwn = profile?.id === item.seller_id;
+                    const minOffer = Math.ceil(item.price * 0.7);
+                    const loginBadge = item.description?.split('|')[0]?.trim();
+                    const profileMedia = item.images[0];
+                    const profileIsVideo = profileMedia ? isVideoUrl(profileMedia) : false;
+                    const collectionCount = Math.max(0, item.images.length - 1);
+
+                    return (
+                      <div
+                        key={item.id}
+                        className="bg-zinc-900/85 backdrop-blur-md border border-zinc-800 hover:border-amber-400/40 rounded-2xl overflow-hidden flex flex-col justify-between transition shadow-[0_8px_24px_rgba(0,0,0,0.4)]"
+                      >
+                        <div>
+                          <div className="relative h-48 bg-zinc-950">
+                            {profileMedia ? (
+                              profileIsVideo ? (
+                                <video
+                                  src={profileMedia}
+                                  muted
+                                  playsInline
+                                  preload="metadata"
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <img
+                                  src={profileMedia}
+                                  alt={item.title}
+                                  className="w-full h-full object-cover"
+                                />
+                              )
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-zinc-600 text-xs">
+                                No Profile Media
+                              </div>
+                            )}
+                            <span className="absolute top-3 left-3 bg-black/80 backdrop-blur-sm text-amber-400 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-amber-400/20">
+                              Lv. {item.account_level} • PROFILE
+                            </span>
+                            {profileIsVideo && (
+                              <span className="absolute top-3 right-3 bg-amber-400 text-zinc-950 text-[10px] font-extrabold px-2 py-0.5 rounded-md flex items-center gap-1">
+                                <Play className="w-3 h-3 fill-current" /> VIDEO
+                              </span>
+                            )}
+                            {item.images.length > 0 && (
+                              <button
+                                onClick={() => setGalleryListing(item)}
+                                className="absolute bottom-3 right-3 bg-black/85 hover:bg-black text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1 border border-zinc-700"
+                              >
+                                <Eye className="w-3.5 h-3.5 text-emerald-400" />
+                                {collectionCount > 0
+                                  ? `Profile + Collection (${collectionCount})`
+                                  : 'View Profile'}
+                              </button>
+                            )}
+                            {isSold && (
+                              <div className="absolute inset-0 bg-black/75 flex items-center justify-center">
+                                <span className="bg-rose-500 text-white font-extrabold px-4 py-1.5 rounded-xl text-sm uppercase tracking-wider">
+                                  SOLD OUT
+                                </span>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="p-4 space-y-2.5">
+                            <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                              <span>UID: {item.ff_uid}</span>
+                              <span>{item.seller?.username}</span>
+                            </div>
+
+                            <h3 className="font-bold text-white text-base line-clamp-2">{item.title}</h3>
+
+                            {loginBadge && (
+                              <div>
+                                <span className="inline-block text-[11px] font-semibold bg-amber-400/10 text-amber-300 border border-amber-400/25 px-2.5 py-0.5 rounded-md">
+                                  {loginBadge}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="p-4 pt-3 border-t border-zinc-800/80 space-y-3">
+                          <div className="flex items-baseline justify-between">
+                            <span className="text-xl font-extrabold text-emerald-400">
+                              {'\u20B9'}{item.price.toLocaleString('en-IN')}
+                            </span>
+                            <span className="text-[11px] text-zinc-500">
+                              Min Offer: {'\u20B9'}{minOffer.toLocaleString('en-IN')}
+                            </span>
+                          </div>
+
+                          {isSold ? (
+                            <div className="w-full text-center py-2 rounded-xl bg-zinc-800 text-zinc-400 text-xs font-bold">
+                              Sold Out
+                            </div>
+                          ) : isOwn ? (
+                            <div className="w-full text-center py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-400 text-[11px] font-semibold">
+                              Your Listing (Log in as a buyer to purchase)
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-2 gap-2">
+                              <button
+                                onClick={() => triggerBuyOrOffer(item, 'buy')}
+                                className="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.22)]"
+                              >
+                                <ShoppingBag className="w-3.5 h-3.5" /> Buy Now
+                              </button>
+                              <button
+                                onClick={() => triggerBuyOrOffer(item, 'offer')}
+                                className="bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold text-xs py-2.5 px-3 rounded-xl transition"
+                              >
+                                Make Offer
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+
+      <footer className="relative z-10 border-t border-amber-400/15 bg-[#08080b]/90 backdrop-blur-md py-6 px-4 mt-12">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+          <div className="flex flex-col sm:flex-row items-center gap-3">
+            <BrandLogo compact />
+            <span className="hidden sm:inline text-zinc-700">|</span>
+            <p>Independent Community Escrow Marketplace (Not affiliated with Garena Free Fire)</p>
+          </div>
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => setShowTermsModal(true)}
+              className="text-zinc-300 hover:text-amber-400 font-semibold underline"
+            >
+              Terms & Conditions
+            </button>
+            <button
+              onClick={() => setShowTermsModal(true)}
+              className="text-zinc-300 hover:text-amber-400 font-semibold underline"
+            >
+              Buyer & Seller Responsibility
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      {offerTarget && profile && (
+        <OfferModal
+          listing={offerTarget.listing}
+          buyerProfile={profile}
+          initialMode={offerTarget.mode}
+          onClose={() => setOfferTarget(null)}
+          onDealCreated={(dealId) => {
+            setOfferTarget(null);
+            loadData();
+            setActiveDealId(dealId);
+          }}
+          onOpenTerms={() => setShowTermsModal(true)}
+        />
+      )}
+
+      {galleryListing && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-3xl w-full p-5 max-h-[85vh] overflow-y-auto relative space-y-6">
+            <button
+              onClick={() => setGalleryListing(null)}
+              className="absolute top-4 right-4 text-zinc-400 hover:text-white"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div>
+              <h3 className="font-bold text-white text-lg">{galleryListing.title}</h3>
+              <p className="text-xs text-zinc-400">
+                UID: {galleryListing.ff_uid} • Level {galleryListing.account_level} • Price:{' '}
+                <strong className="text-emerald-400">{'\u20B9'}{galleryListing.price.toLocaleString('en-IN')}</strong>
+              </p>
+            </div>
+
+            {galleryListing.images[0] && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-400 uppercase tracking-wide">
+                  <UserCheck className="w-4 h-4" /> Profile Overview
+                </div>
+                {isVideoUrl(galleryListing.images[0]) ? (
+                  <video
+                    src={galleryListing.images[0]}
+                    controls
+                    playsInline
+                    className="w-full max-h-80 rounded-xl border border-amber-400/30 bg-black"
+                  />
+                ) : (
+                  <img
+                    src={galleryListing.images[0]}
+                    alt="Profile Overview"
+                    className="w-full max-h-80 object-contain rounded-xl border border-amber-400/30 bg-zinc-950"
+                  />
+                )}
+              </div>
+            )}
+
+            {galleryListing.images.length > 1 && (
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 uppercase tracking-wide">
+                  <Layers className="w-4 h-4" /> Full Collection ({galleryListing.images.length - 1} Photos & Videos)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {galleryListing.images.slice(1).map((src, idx) =>
+                    isVideoUrl(src) ? (
+                      <video
+                        key={idx}
+                        src={src}
+                        controls
+                        playsInline
+                        className="w-full rounded-xl border border-zinc-800 bg-black"
+                      />
+                    ) : (
+                      <img
+                        key={idx}
+                        src={src}
+                        alt={`Collection ${idx + 1}`}
+                        className="w-full rounded-xl border border-zinc-800"
+                      />
+                    )
+                  )}
+                </div>
+              </div>
+            )}
+
+            {galleryListing.status === 'approved' && profile?.id !== galleryListing.seller_id && (
+              <div className="pt-3 border-t border-zinc-800 grid grid-cols-2 gap-3">
+                <button
+                  onClick={() => triggerBuyOrOffer(galleryListing, 'buy')}
+                  className="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs py-3 rounded-xl flex items-center justify-center gap-1.5"
+                >
+                  <ShoppingBag className="w-4 h-4" /> Buy Now ({'\u20B9'}{galleryListing.price.toLocaleString('en-IN')})
+                </button>
+                <button
+                  onClick={() => triggerBuyOrOffer(galleryListing, 'offer')}
+                  className="bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold text-xs py-3 rounded-xl"
+                >
+                  Make Offer (Min {'\u20B9'}{Math.ceil(galleryListing.price * 0.7).toLocaleString('en-IN')})
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showTermsModal && <TermsModal onClose={() => setShowTermsModal(false)} />}
+
+      {showAuthModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-amber-400/25 rounded-2xl max-w-sm w-full p-6 relative shadow-2xl">
+            <button
+              onClick={() => {
+                setShowAuthModal(false);
+                setAuthError('');
+              }}
+              className="absolute top-4 right-4 text-zinc-400 hover:text-white"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="mb-4">
+              <BrandLogo compact />
+            </div>
+
+            <h3 className="text-lg font-bold text-white mb-1">Sign In / Create Account</h3>
+            <p className="text-xs text-zinc-400 mb-5">
+              Enter your email and password—new accounts are registered automatically.
+            </p>
+
+            <form onSubmit={handleEmailPasswordAuth} className="space-y-3">
+              <input
+                type="email"
+                required
+                placeholder="Enter your email address"
+                value={authEmail}
+                onChange={(e) => setAuthEmail(e.target.value)}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+              />
+              <input
+                type="password"
+                required
+                minLength={6}
+                placeholder="Password (min 6 characters)"
+                value={authPassword}
+                onChange={(e) => setAuthPassword(e.target.value)}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+              />
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="w-full bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-zinc-950 font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-1.5"
+              >
+                {authLoading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" /> Signing In...
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-4 h-4" /> Instant Login / Register
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="relative my-4 text-center">
+              <div className="border-t border-zinc-800" />
+              <span className="bg-zinc-900 px-2 text-[11px] text-zinc-500 relative -top-2.5">
+                OR
+              </span>
+            </div>
+
+            <button
+              onClick={handleGoogleLogin}
+              className="w-full bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-xs py-2.5 rounded-xl transition"
+            >
+              Continue with Google
+            </button>
+
+            {authError && (
+              <div className="mt-3 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+                {authError}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
