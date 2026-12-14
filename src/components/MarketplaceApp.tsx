@@ -1,5 +1,4 @@
-import UserProfile from './UserProfile';
-﻿'use client';
+'use client';
 
 import { useEffect, useState, useCallback } from 'react';
 import {
@@ -40,7 +39,6 @@ const ADMIN_EMAILS = ['yashmishrabolte@gmail.com', 'yashmishrabolteemail@gmail.c
 const isVideoUrl = (url: string) => /\.(mp4|webm|mov|m4v|ogg)(\?.*)?$/i.test(url);
 
 export default function MarketplaceApp({ initialListings }: MarketplaceAppProps) {
-  const [showProfileModal, setShowProfileModal] = React.useState(false);
 const supabase = createClient();
   const [activeTab, setActiveTab] = useState<'market' | 'sell' | 'deals' | 'admin'>('market');
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -877,23 +875,7 @@ const supabase = createClient();
           </div>
         </div>
       )}
-    <button type="button" onClick={() => setShowProfileModal(true)} className="fixed top-4 right-4 z-40 px-3 py-1.5 rounded-lg bg-zinc-900 text-white border border-zinc-700 text-sm font-medium cursor-pointer">Profile</button>
-  {showProfileModal ? (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-zinc-950 text-white border border-zinc-800 rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-4 relative">
-        <div className="flex justify-end mb-2">
-          <button
-            type="button"
-            onClick={() => setShowProfileModal(false)}
-            className="px-3 py-1 rounded-lg bg-zinc-800 text-white border border-zinc-700 text-sm cursor-pointer"
-          >
-            Close
-          </button>
-        </div>
-        <UserProfile profileId={(typeof currentUser !== 'undefined' && currentUser?.id) || (typeof user !== 'undefined' && user?.id) || ''} />
-      </div>
-    </div>
-  ) : null}
+    
 </div>
 );
 }
