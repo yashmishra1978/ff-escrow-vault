@@ -1,3 +1,4 @@
+import UserProfile from './UserProfile';
 ﻿'use client';
 
 import { useEffect, useState, useCallback } from 'react';
@@ -39,6 +40,7 @@ const ADMIN_EMAILS = ['yashmishrabolte@gmail.com', 'yashmishrabolteemail@gmail.c
 const isVideoUrl = (url: string) => /\.(mp4|webm|mov|m4v|ogg)(\?.*)?$/i.test(url);
 
 export default function MarketplaceApp({ initialListings }: MarketplaceAppProps) {
+  const [showProfileModal, setShowProfileModal] = React.useState(false);
   const supabase = createClient();
   const [activeTab, setActiveTab] = useState<'market' | 'sell' | 'deals' | 'admin'>('market');
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -242,6 +244,13 @@ export default function MarketplaceApp({ initialListings }: MarketplaceAppProps)
 
       <div className="relative z-10">
         <header className="sticky top-0 z-40 bg-[#09090d]/85 backdrop-blur-xl border-b border-amber-400/15 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
+      <button
+        type="button"
+        onClick={() => setShowProfileModal(true)}
+        className="px-3 py-1.5 rounded-lg border text-sm font-medium cursor-pointer"
+      >
+        Profile
+      </button>
           <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <button
               onClick={() => {
@@ -877,5 +886,22 @@ export default function MarketplaceApp({ initialListings }: MarketplaceAppProps)
         </div>
       )}
     </div>
-  );
+  
+  {showProfileModal && (
+    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-zinc-950 text-white border border-zinc-800 rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-4 relative">
+        <div className="flex justify-end mb-2">
+          <button
+            type="button"
+            onClick={() => setShowProfileModal(false)}
+            className="px-3 py-1 rounded-lg border text-sm cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+        <UserProfile profileId={(typeof currentUser !== 'undefined' && currentUser?.id) || (typeof user !== 'undefined' && user?.id) || ''} />
+      </div>
+    </div>
+  )}
+);
 }
