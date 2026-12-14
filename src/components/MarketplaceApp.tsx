@@ -387,13 +387,13 @@ const supabase = createClient();
                           <div>
                             <div className="flex items-center justify-between gap-2 mb-2">
                               <span className="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-400">
-                                {isBuyer ? 'Buying' : 'Selling'} Ã¢â‚¬Â¢ {d.status.replace('_', ' ')}
+                                {isBuyer ? 'Buying' : 'Selling'} • {d.status.replace('_', ' ')}
                               </span>
                               <span className="text-xs text-zinc-400">Step {d.escrow_step}/2</span>
                             </div>
                             <h3 className="font-bold text-white">{d.listing?.title}</h3>
                             <p className="text-xs text-zinc-400 mt-1">
-                              Price: <strong className="text-white">{'\u20B9'}{d.offer_amount.toLocaleString('en-IN')}</strong> Ã¢â‚¬Â¢{' '}
+                              Price: <strong className="text-white">{'\u20B9'}{d.offer_amount.toLocaleString('en-IN')}</strong> •{' '}
                               {isBuyer
                                 ? `Total Payable: \u20B9${d.buyer_total.toLocaleString('en-IN')}`
                                 : `Net Payout: \u20B9${d.seller_payout.toLocaleString('en-IN')}`}
@@ -427,7 +427,7 @@ const supabase = createClient();
                         <div>
                           <p className="font-bold text-white text-sm">{item.title}</p>
                           <p className="text-xs text-zinc-400 mt-0.5">
-                            UID: {item.ff_uid} Ã¢â‚¬Â¢ {'\u20B9'}{item.price.toLocaleString('en-IN')}
+                            UID: {item.ff_uid} • {'\u20B9'}{item.price.toLocaleString('en-IN')}
                           </p>
                           {item.status === 'rejected' && item.rejection_reason && (
                             <p className="text-xs text-rose-400 mt-1">Reason: {item.rejection_reason}</p>
@@ -472,7 +472,7 @@ const supabase = createClient();
 
                 <div className="space-y-2.5 max-w-xl relative z-10">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 bg-amber-400/10 border border-amber-400/30 px-3 py-1 rounded-full">
-                    <Shield className="w-3.5 h-3.5" /> Official Escrow Vault Ã¢â‚¬Â¢ Admin Verified
+                    <Shield className="w-3.5 h-3.5" /> Official Escrow Vault • Admin Verified
                   </span>
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                     Buy & Sell Verified Free Fire Accounts Safely
@@ -534,7 +534,7 @@ const supabase = createClient();
                 <div className="bg-zinc-900/75 backdrop-blur-md border border-zinc-800 rounded-2xl p-12 text-center">
                   <p className="text-zinc-300 font-semibold">No approved listings are live right now.</p>
                   <p className="text-xs text-zinc-500 mt-1">
-                    Click Ã¢â‚¬Å“Sell Your IDÃ¢â‚¬Â to submit your Free Fire account for verification.
+                    Click •Sell Your ID• to submit your Free Fire account for verification.
                   </p>
                 </div>
               ) : (
@@ -577,7 +577,7 @@ const supabase = createClient();
                               </div>
                             )}
                             <span className="absolute top-3 left-3 bg-black/80 backdrop-blur-sm text-amber-400 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-amber-400/20">
-                              Lv. {item.account_level} Ã¢â‚¬Â¢ PROFILE
+                              Lv. {item.account_level} • PROFILE
                             </span>
                             {profileIsVideo && (
                               <span className="absolute top-3 right-3 bg-amber-400 text-zinc-950 text-[10px] font-extrabold px-2 py-0.5 rounded-md flex items-center gap-1">
@@ -719,7 +719,7 @@ const supabase = createClient();
             <div>
               <h3 className="font-bold text-white text-lg">{galleryListing.title}</h3>
               <p className="text-xs text-zinc-400">
-                UID: {galleryListing.ff_uid} Ã¢â‚¬Â¢ Level {galleryListing.account_level} Ã¢â‚¬Â¢ Price:{' '}
+                UID: {galleryListing.ff_uid} • Level {galleryListing.account_level} • Price:{' '}
                 <strong className="text-emerald-400">{'\u20B9'}{galleryListing.price.toLocaleString('en-IN')}</strong>
               </p>
             </div>
@@ -815,7 +815,7 @@ const supabase = createClient();
 
             <h3 className="text-lg font-bold text-white mb-1">Sign In / Create Account</h3>
             <p className="text-xs text-zinc-400 mb-5">
-              Enter your email and passwordÃ¢â‚¬â€new accounts are registered automatically.
+              Enter your email and password•new accounts are registered automatically.
             </p>
 
             <form onSubmit={handleEmailPasswordAuth} className="space-y-3">

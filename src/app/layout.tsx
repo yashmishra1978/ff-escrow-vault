@@ -1,3 +1,4 @@
+import ProfileMenu from '@/components/ProfileMenu';
 import type { Metadata } from 'next';
 import './globals.css';
 
@@ -16,7 +17,7 @@ export default function RootLayout({
     <html lang="en" className="dark">
       <body className="bg-[#070709] text-zinc-100 antialiased selection:bg-amber-400 selection:text-zinc-950">
         {children}
-      </body>
+      <ProfileMenu /></body>
     </html>
   );
 }
