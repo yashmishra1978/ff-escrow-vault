@@ -41,7 +41,7 @@ const isVideoUrl = (url: string) => /\.(mp4|webm|mov|m4v|ogg)(\?.*)?$/i.test(url
 
 export default function MarketplaceApp({ initialListings }: MarketplaceAppProps) {
   const [showProfileModal, setShowProfileModal] = React.useState(false);
-  const supabase = createClient();
+const supabase = createClient();
   const [activeTab, setActiveTab] = useState<'market' | 'sell' | 'deals' | 'admin'>('market');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [listings, setListings] = useState<Listing[]>(initialListings);
@@ -243,15 +243,7 @@ export default function MarketplaceApp({ initialListings }: MarketplaceAppProps)
       </div>
 
       <div className="relative z-10">
-        <header className="sticky top-0 z-40 bg-[#09090d]/85 backdrop-blur-xl border-b border-amber-400/15 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
-      <button
-        type="button"
-        onClick={() => setShowProfileModal(true)}
-        className="px-3 py-1.5 rounded-lg border text-sm font-medium cursor-pointer"
-      >
-        Profile
-      </button>
-          <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <header className="sticky top-0 z-40 bg-[#09090d]/85 backdrop-blur-xl border-b border-amber-400/15 shadow-[0_4px_30px_rgba(0,0,0,0.5)]"><div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <button
               onClick={() => {
                 setActiveDealId(null);
@@ -885,16 +877,15 @@ export default function MarketplaceApp({ initialListings }: MarketplaceAppProps)
           </div>
         </div>
       )}
-    </div>
-  
-  {showProfileModal && (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 overflow-y-auto">
+    <button type="button" onClick={() => setShowProfileModal(true)} className="fixed top-4 right-4 z-40 px-3 py-1.5 rounded-lg bg-zinc-900 text-white border border-zinc-700 text-sm font-medium cursor-pointer">Profile</button>
+  {showProfileModal ? (
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-zinc-950 text-white border border-zinc-800 rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-4 relative">
         <div className="flex justify-end mb-2">
           <button
             type="button"
             onClick={() => setShowProfileModal(false)}
-            className="px-3 py-1 rounded-lg border text-sm cursor-pointer"
+            className="px-3 py-1 rounded-lg bg-zinc-800 text-white border border-zinc-700 text-sm cursor-pointer"
           >
             Close
           </button>
@@ -902,6 +893,7 @@ export default function MarketplaceApp({ initialListings }: MarketplaceAppProps)
         <UserProfile profileId={(typeof currentUser !== 'undefined' && currentUser?.id) || (typeof user !== 'undefined' && user?.id) || ''} />
       </div>
     </div>
-  )}
+  ) : null}
+</div>
 );
 }
