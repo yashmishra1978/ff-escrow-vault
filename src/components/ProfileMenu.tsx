@@ -7,6 +7,8 @@ import UserProfile from './UserProfile';
 export default function ProfileMenu() {
   const [userId, setUserId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [selectedProfileId, setSelectedProfileId] = useState<string | undefined>(undefined);
+  const [selectedUsername, setSelectedUsername] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     let active = true;
@@ -23,47 +25,57 @@ export default function ProfileMenu() {
   }, []);
 
   useEffect(() => {
-    if (!userId) return;
-
-    const bindUsername = () => {
-      const nodes = document.querySelectorAll('header *, nav *, a, button, span, div');
+    const bindUsernames = () => {
+      const nodes = document.querySelectorAll('a, button, span, div, p');
       nodes.forEach((node) => {
         const el = node as HTMLElement;
-        if (el.dataset.profileEditBound === '1') return;
+        if (el.dataset.profileBound === '1') return;
         if (el.children.length > 0) return;
         const text = (el.textContent || '').trim();
         if (!/^@[A-Za-z0-9_.-]+$/.test(text)) return;
-        const rect = el.getBoundingClientRect();
-        if (rect.top > 120 || rect.height === 0) return;
 
-        el.dataset.profileEditBound = '1';
+        const rect = el.getBoundingClientRect();
+        if (rect.height === 0) return;
+
+        const isNavbar = rect.top < 120;
+        el.dataset.profileBound = '1';
         el.style.cursor = 'pointer';
-        el.title = 'Edit Profile';
+        el.title = isNavbar ? 'Open & Edit Your Profile' : `View ${text} Profile`;
+
         el.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
+          if (isNavbar && userId) {
+            setSelectedProfileId(userId);
+            setSelectedUsername(undefined);
+          } else {
+            setSelectedProfileId(undefined);
+            setSelectedUsername(text);
+          }
           setOpen(true);
         });
 
-        const icon = document.createElement('span');
-        icon.setAttribute('aria-hidden', 'true');
-        icon.style.marginLeft = '6px';
-        icon.style.display = 'inline-flex';
-        icon.style.alignItems = 'center';
-        icon.style.verticalAlign = 'middle';
-        icon.innerHTML =
-          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
-        el.appendChild(icon);
+        if (isNavbar && userId) {
+          const icon = document.createElement('span');
+          icon.setAttribute('aria-hidden', 'true');
+          icon.style.marginLeft = '6px';
+          icon.style.display = 'inline-flex';
+          icon.style.alignItems = 'center';
+          icon.style.verticalAlign = 'middle';
+          icon.innerHTML =
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+          el.appendChild(icon);
+        }
       });
     };
 
-    bindUsername();
-    const observer = new MutationObserver(bindUsername);
+    bindUsernames();
+    const observer = new MutationObserver(bindUsernames);
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [userId]);
 
-  if (!userId || !open) return null;
+  if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 overflow-y-auto">
@@ -78,7 +90,7 @@ export default function ProfileMenu() {
             Close
           </button>
         </div>
-        <UserProfile profileId={userId} />
+        <UserProfile profileId={selectedProfileId} username={selectedUsername} />
       </div>
     </div>
   );
