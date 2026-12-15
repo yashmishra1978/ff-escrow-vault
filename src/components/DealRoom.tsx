@@ -410,7 +410,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
         sender_id: currentUser.id,
         sender_role: senderRole,
         msg_type: 'system',
-        content: `Deal COMPLETED! Buyer verified account receipt. Seller payout is cleared for release.`,
+        content: `🎉 Congratulations! Account transfer for UID: ${deal.listing?.ff_uid || 'N/A'} is now COMPLETED. Your 15-Day Recovery Guarantee under YashMishra Official Escrow starts today. Thank you for a safe deal!`,
       });
 
       fetch('/api/notify', {
