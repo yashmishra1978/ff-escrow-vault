@@ -52,18 +52,6 @@ export default function OfferModal({
 
     setLoading(true);
     try {
-      const { data: existingDeal } = await supabase
-        .from('deals')
-        .select('id')
-        .eq('listing_id', listing.id)
-        .eq('buyer_id', buyerProfile.id)
-        .maybeSingle();
-
-      if (existingDeal?.id) {
-        onDealCreated(existingDeal.id);
-        return;
-      }
-
       const { data: deal, error: dealErr } = await supabase
         .from('deals')
         .insert({
