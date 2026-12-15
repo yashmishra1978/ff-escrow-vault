@@ -26,6 +26,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Deal, Listing, Profile } from '@/types/marketplace';
 import SellIdForm from './SellIdForm';
 import OfferModal from './OfferModal';
+import EditListingModal from './EditListingModal';
 import AdminPanel from './AdminPanel';
 import DealRoom from './DealRoom';
 import TermsModal from './TermsModal';
@@ -47,6 +48,7 @@ const supabase = createClient();
   const [myDeals, setMyDeals] = useState<Deal[]>([]);
   const [search, setSearch] = useState('');
   const [offerTarget, setOfferTarget] = useState<{ listing: Listing; mode: 'buy' | 'offer' } | null>(null);
+  const [editTarget, setEditTarget] = useState<any | null>(null);
   const [galleryListing, setGalleryListing] = useState<Listing | null>(null);
   const [activeDealId, setActiveDealId] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -433,7 +435,17 @@ const supabase = createClient();
                             <p className="text-xs text-rose-400 mt-1">Reason: {item.rejection_reason}</p>
                           )}
                         </div>
-                        <span
+                        <div className="flex items-center gap-2 shrink-0">
+                          {item.status !== 'sold' && (
+                            <button
+                              type="button"
+                              onClick={() => setEditTarget(item)}
+                              className="text-xs font-bold px-3 py-1 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 hover:bg-amber-400/25 transition"
+                            >
+                              Edit
+                            </button>
+                          )}
+                          <span
                           className={`text-xs font-bold uppercase px-3 py-1 rounded-full flex items-center gap-1 ${
                             item.status === 'approved'
                               ? 'bg-emerald-500/15 text-emerald-400'
@@ -449,6 +461,7 @@ const supabase = createClient();
                           {item.status === 'rejected' && <XCircle className="w-3.5 h-3.5" />}
                           {item.status}
                         </span>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -690,6 +703,17 @@ const supabase = createClient();
           </div>
         </div>
       </footer>
+
+      {editTarget && (
+        <EditListingModal
+          listing={editTarget}
+          onClose={() => setEditTarget(null)}
+          onSaved={() => {
+            setEditTarget(null);
+            loadData();
+          }}
+        />
+      )}
 
       {offerTarget && profile && (
         <OfferModal
