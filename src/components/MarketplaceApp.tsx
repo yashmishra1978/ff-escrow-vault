@@ -27,6 +27,9 @@ const supabase = createClient();
   const [myListings, setMyListings] = useState<Listing[]>([]);
   const [myDeals, setMyDeals] = useState<Deal[]>([]);
   const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc' | 'level_desc'>('newest');
+  const [budgetFilter, setBudgetFilter] = useState<'all' | 'under_5k' | '5k_15k' | '15k_30k' | 'above_30k'>('all');
+  const [minLevelFilter, setMinLevelFilter] = useState<'all' | '60' | '70' | '80'>('all');
   const [offerTarget, setOfferTarget] = useState<{ listing: Listing; mode: 'buy' | 'offer' } | null>(null);
   const [editTarget, setEditTarget] = useState<any | null>(null);
   const [galleryListing, setGalleryListing] = useState<Listing | null>(null);
@@ -260,15 +263,33 @@ const supabase = createClient();
     setOfferTarget({ listing: item, mode });
   };
 
-  const filteredListings = listings.filter((item) => {
-    const q = search.toLowerCase();
-    if (!q) return true;
-    return (
-      item.title.toLowerCase().includes(q) ||
-      item.ff_uid.toLowerCase().includes(q) ||
-      (item.description || '').toLowerCase().includes(q)
-    );
-  });
+  const filteredListings = listings
+    .filter((item) => {
+      const q = search.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        item.title.toLowerCase().includes(q) ||
+        String(item.ff_uid).toLowerCase().includes(q) ||
+        (item.description || '').toLowerCase().includes(q) ||
+        (item.seller?.username || '').toLowerCase().includes(q);
+
+      if (!matchesSearch) return false;
+
+      if (budgetFilter === 'under_5k' && item.price >= 5000) return false;
+      if (budgetFilter === '5k_15k' && (item.price < 5000 || item.price > 15000)) return false;
+      if (budgetFilter === '15k_30k' && (item.price <= 15000 || item.price > 30000)) return false;
+      if (budgetFilter === 'above_30k' && item.price <= 30000) return false;
+
+      if (minLevelFilter !== 'all' && item.account_level < Number(minLevelFilter)) return false;
+
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'price_asc') return a.price - b.price;
+      if (sortBy === 'price_desc') return b.price - a.price;
+      if (sortBy === 'level_desc') return b.account_level - a.account_level;
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
 
   const openProtectedTab = (tab: 'sell' | 'deals') => {
     if (!profile) {
@@ -585,6 +606,63 @@ const supabase = createClient();
                     </p>
                   </div>
                 </div>
+              </div>
+
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 bg-zinc-900/75 backdrop-blur-md border border-amber-400/20 rounded-2xl p-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <select
+                    value={budgetFilter}
+                    onChange={(e) => setBudgetFilter(e.target.value as typeof budgetFilter)}
+                    className="bg-zinc-950/90 text-zinc-200 text-xs font-medium px-3 py-2 rounded-xl border border-zinc-800 focus:border-amber-400/50 focus:outline-none cursor-pointer"
+                  >
+                    <option value="all">All Budgets</option>
+                    <option value="under_5k">Under ₹5,000</option>
+                    <option value="5k_15k">₹5,000 – ₹15,000</option>
+                    <option value="15k_30k">₹15,000 – ₹30,000</option>
+                    <option value="above_30k">Above ₹30,000</option>
+                  </select>
+
+                  <select
+                    value={minLevelFilter}
+                    onChange={(e) => setMinLevelFilter(e.target.value as typeof minLevelFilter)}
+                    className="bg-zinc-950/90 text-zinc-200 text-xs font-medium px-3 py-2 rounded-xl border border-zinc-800 focus:border-amber-400/50 focus:outline-none cursor-pointer"
+                  >
+                    <option value="all">Any Level</option>
+                    <option value="60">Lv. 60+</option>
+                    <option value="70">Lv. 70+</option>
+                    <option value="80">Lv. 80+</option>
+                  </select>
+
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                    className="bg-zinc-950/90 text-amber-300 text-xs font-semibold px-3 py-2 rounded-xl border border-amber-400/25 focus:border-amber-400/60 focus:outline-none cursor-pointer"
+                  >
+                    <option value="newest">Sort: Newest First</option>
+                    <option value="price_asc">Price: Low to High</option>
+                    <option value="price_desc">Price: High to Low</option>
+                    <option value="level_desc">Level: High to Low</option>
+                  </select>
+
+                  {(budgetFilter !== 'all' || minLevelFilter !== 'all' || sortBy !== 'newest' || search.trim() !== '') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBudgetFilter('all');
+                        setMinLevelFilter('all');
+                        setSortBy('newest');
+                        setSearch('');
+                      }}
+                      className="text-xs font-semibold text-amber-400 hover:text-amber-300 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-400/20 transition cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+
+                <span className="text-xs text-zinc-400 font-medium px-1">
+                  Showing <strong className="text-amber-300">{filteredListings.length}</strong> ID{filteredListings.length === 1 ? '' : 's'}
+                </span>
               </div>
 
               {filteredListings.length === 0 ? (
