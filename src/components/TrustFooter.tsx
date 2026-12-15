@@ -454,7 +454,7 @@ export default function TrustFooter() {
         <div className="max-w-6xl mx-auto px-4 py-8 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="text-center md:text-left">
             <div className="text-lg font-black tracking-wider bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-500 bg-clip-text text-transparent">
-              YASHMISHRA
+              YashMIshra
             </div>
             <p className="text-xs text-zinc-400 mt-1">
               Trusted FF Escrow Vault • Verified Deals & Safe Account Trading
