@@ -410,7 +410,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
         sender_id: currentUser.id,
         sender_role: senderRole,
         msg_type: 'system',
-        content: `Deal COMPLETED! Buyer verified account receipt. Seller payout of \u20B9${deal.seller_payout.toLocaleString('en-IN')} is cleared for release.`,
+        content: `Deal COMPLETED! Buyer verified account receipt. Seller payout is cleared for release.`,
       });
 
       fetch('/api/notify', {
@@ -500,12 +500,16 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
             <div className="text-zinc-400">
               Agreed Price: <strong className="text-white">{'\u20B9'}{deal.offer_amount.toLocaleString('en-IN')}</strong>
             </div>
-            <div className="text-zinc-400">
-              Buyer Total (+6%): <strong className="text-amber-400">{'\u20B9'}{deal.buyer_total.toLocaleString('en-IN')}</strong>
-            </div>
-            <div className="text-zinc-400">
-              Seller Payout (-6%): <strong className="text-emerald-400">{'\u20B9'}{deal.seller_payout.toLocaleString('en-IN')}</strong>
-            </div>
+            {(isBuyer || isAdmin) && (
+              <div className="text-zinc-400">
+                Buyer Total: <strong className="text-amber-400">{'\u20B9'}{deal.buyer_total.toLocaleString('en-IN')}</strong>
+              </div>
+            )}
+            {(isSeller || isAdmin) && (
+              <div className="text-zinc-400">
+                Seller Payout: <strong className="text-emerald-400">{'\u20B9'}{deal.seller_payout.toLocaleString('en-IN')}</strong>
+              </div>
+            )}
           </div>
         </div>
 
@@ -924,12 +928,12 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
                         <span>
                           Offer: <strong className="text-white">{'\u20B9'}{amt.toLocaleString('en-IN')}</strong>
                         </span>
-                        {bTotal && (
+                        {(isBuyer || isAdmin) && bTotal && (
                           <span>
                             Buyer Total: <strong className="text-amber-300">{'\u20B9'}{bTotal.toLocaleString('en-IN')}</strong>
                           </span>
                         )}
-                        {sPay && (
+                        {(isSeller || isAdmin) && sPay && (
                           <span>
                             Seller Payout: <strong className="text-emerald-400">{'\u20B9'}{sPay.toLocaleString('en-IN')}</strong>
                           </span>
