@@ -578,7 +578,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
                         </span>
                       </div>
 
-                      {onSelectListingOffer && !isOwnItem && priceVal > 0 && (item.status || '').toLowerCase() === 'approved' ? (
+                      {onSelectListingOffer && !isOwnItem && priceVal > 0 && !['sold', 'completed'].includes((item.status || '').toLowerCase()) ? (
                         <div className="grid grid-cols-2 gap-2">
                           <button
                             type="button"

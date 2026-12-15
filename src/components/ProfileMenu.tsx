@@ -99,7 +99,13 @@ export default function ProfileMenu() {
             Close
           </button>
         </div>
-        <UserProfile profileId={selectedProfileId} username={selectedUsername} isOwnProfile={isOwn} />
+        <UserProfile
+          profileId={selectedProfileId}
+          username={selectedUsername}
+          isOwnProfile={isOwn}
+          currentUserId={null}
+          onSelectListingOffer={undefined}
+        />
       </div>
     </div>
   );
