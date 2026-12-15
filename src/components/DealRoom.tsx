@@ -468,8 +468,26 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
           <div>
             <p className="text-xs text-zinc-400">
               UID: <strong className="text-white">{deal.listing?.ff_uid}</strong> • Buyer:{' '}
-              <strong className="text-amber-400">{deal.buyer?.username}</strong> • Seller:{' '}
-              <strong className="text-emerald-400">{deal.seller?.username}</strong>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedProfileTarget({ profileId: deal.buyer_id, username: deal.buyer?.username });
+                }}
+                className="font-bold text-amber-400 underline-offset-2 hover:underline cursor-pointer"
+              >
+                {deal.buyer?.username || 'Buyer'}
+              </button> • Seller:{' '}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedProfileTarget({ profileId: deal.seller_id, username: deal.seller?.username });
+                }}
+                className="font-bold text-emerald-400 underline-offset-2 hover:underline cursor-pointer"
+              >
+                {deal.seller?.username || 'Seller'}
+              </button>
             </p>
             <h2 className="text-lg font-bold text-white mt-0.5">{deal.listing?.title}</h2>
           </div>
@@ -875,7 +893,8 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
                 >
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={(e) => {
+                      e.stopPropagation();
                       setSelectedProfileTarget({
                         profileId: m.sender_id,
                         username:
@@ -884,8 +903,8 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
                             : m.sender_id === deal.seller_id
                             ? deal.seller?.username
                             : undefined,
-                      })
-                    }
+                      });
+                    }}
                     className="text-[10px] uppercase text-zinc-500 hover:text-amber-400 mb-0.5 px-1 text-left cursor-pointer"
                   >
                     {m.sender_id === deal.seller_id ? 'seller' : m.sender_role} • Offer Card
@@ -925,7 +944,8 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
               >
                 <button
                     type="button"
-                    onClick={() =>
+                    onClick={(e) => {
+                      e.stopPropagation();
                       setSelectedProfileTarget({
                         profileId: m.sender_id,
                         username:
@@ -934,8 +954,8 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
                             : m.sender_id === deal.seller_id
                             ? deal.seller?.username
                             : undefined,
-                      })
-                    }
+                      });
+                    }}
                     className="text-[10px] uppercase text-zinc-500 hover:text-amber-400 mb-0.5 px-1 text-left cursor-pointer"
                   >
                   {m.sender_id === deal.seller_id ? 'seller' : m.sender_role}
