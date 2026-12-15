@@ -70,7 +70,8 @@ export default function TrustFooter() {
   const [modal, setModal] = useState<'proofs' | 'complaint' | 'admin_complaints' | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const isAdmin = (userEmail || '').toLowerCase() === ADMIN_EMAIL;
+  const [isProfileAdmin, setIsProfileAdmin] = useState(false);
+  const isAdmin = isProfileAdmin || (userEmail || '').toLowerCase() === ADMIN_EMAIL;
 
   // Proofs state
   const [proofs, setProofs] = useState<DealProof[]>([]);
@@ -132,10 +133,11 @@ export default function TrustFooter() {
       return;
     }
     setLoadingComplaints(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('customer_complaints')
       .select('*')
       .order('created_at', { ascending: false });
+    if (error) setAdminNotice('Load error: ' + error.message);
     const rows = (data as Complaint[]) || [];
     setComplaints(rows);
     setPendingCount(rows.filter((r) => (r.status || 'Pending') === 'Pending').length);
@@ -153,6 +155,13 @@ export default function TrustFooter() {
 
   // Keep admin pending count synced on login
   useEffect(() => {
+    if (userId) {
+      supabase.from('profiles').select('role').eq('id', userId).maybeSingle().then(({ data }) => {
+        setIsProfileAdmin((data?.role || '').toLowerCase() === 'admin');
+      });
+    } else {
+      setIsProfileAdmin(false);
+    }
     if (isAdmin && userId) {
       loadComplaints();
     }

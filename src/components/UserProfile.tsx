@@ -151,14 +151,27 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
           }
         }
 
-        const { data: sellerListings } = await supabase
+        let allUploaded: ListingItem[] = [];
+        const { data: bySeller, error: sellerErr } = await supabase
           .from('listings')
           .select('id, title, price, status, created_at')
           .eq('seller_id', resolvedId)
           .order('created_at', { ascending: false });
 
-        const allUploaded = (sellerListings as ListingItem[]) || [];
-        const soldList = allUploaded.filter((x) => (x.status || '').toLowerCase() === 'sold');
+        if (!sellerErr && bySeller && bySeller.length > 0) {
+          allUploaded = bySeller as ListingItem[];
+        } else {
+          const { data: byUser } = await supabase
+            .from('listings')
+            .select('id, title, price, status, created_at')
+            .eq('user_id', resolvedId)
+            .order('created_at', { ascending: false });
+          allUploaded = (byUser as ListingItem[]) || (bySeller as ListingItem[]) || [];
+        }
+
+        const soldList = allUploaded.filter((x) =>
+          ['sold', 'completed', 'closed'].includes((x.status || '').toLowerCase())
+        );
 
         const { data: buyerDeals } = await supabase
           .from('deals')
