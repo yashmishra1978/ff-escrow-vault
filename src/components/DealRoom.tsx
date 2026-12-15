@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import imageCompression from 'browser-image-compression';
+import UserProfile from './UserProfile';
 import {
   ArrowLeft,
   ShieldCheck,
@@ -39,6 +40,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
   const [text, setText] = useState('');
   const [counterAmount, setCounterAmount] = useState('');
   const [showCounterBox, setShowCounterBox] = useState(false);
+  const [selectedProfileTarget, setSelectedProfileTarget] = useState<{ profileId?: string; username?: string } | null>(null);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [utrNumber, setUtrNumber] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
@@ -871,10 +873,24 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
                   key={m.id}
                   className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
                 >
-                  <span className="text-[10px] uppercase text-zinc-500 mb-0.5 px-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedProfileTarget({
+                        profileId: m.sender_id,
+                        username:
+                          m.sender_id === deal.buyer_id
+                            ? deal.buyer?.username
+                            : m.sender_id === deal.seller_id
+                            ? deal.seller?.username
+                            : undefined,
+                      })
+                    }
+                    className="text-[10px] uppercase text-zinc-500 hover:text-amber-400 mb-0.5 px-1 text-left cursor-pointer"
+                  >
                     {m.sender_id === deal.seller_id ? 'seller' : m.sender_role} • Offer Card
                     {m.created_at ? ` • ${new Date(m.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}` : ''}
-                  </span>
+                  </button>
                   <div className="max-w-[85%] sm:max-w-[65%] bg-zinc-950 border border-amber-400/40 rounded-2xl p-3.5 space-y-1.5">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-amber-400">
                       <Tag className="w-3.5 h-3.5" />
@@ -907,10 +923,24 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
                 key={m.id}
                 className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
               >
-                <span className="text-[10px] uppercase text-zinc-500 mb-0.5 px-1">
+                <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedProfileTarget({
+                        profileId: m.sender_id,
+                        username:
+                          m.sender_id === deal.buyer_id
+                            ? deal.buyer?.username
+                            : m.sender_id === deal.seller_id
+                            ? deal.seller?.username
+                            : undefined,
+                      })
+                    }
+                    className="text-[10px] uppercase text-zinc-500 hover:text-amber-400 mb-0.5 px-1 text-left cursor-pointer"
+                  >
                   {m.sender_id === deal.seller_id ? 'seller' : m.sender_role}
                   {m.created_at ? ` • ${new Date(m.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}` : ''}
-                </span>
+                </button>
                 <div
                   className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed ${
                     isMine
@@ -949,6 +979,35 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
           </button>
         </form>
       </div>
+      {selectedProfileTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setSelectedProfileTarget(null)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl bg-zinc-950 border border-zinc-800 p-4 sm:p-6 relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 mb-4 border-b border-zinc-800">
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                User Profile & Listings
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedProfileTarget(null)}
+                className="px-3 py-1 rounded-lg text-xs font-bold bg-zinc-900 border border-zinc-700 text-zinc-200 hover:text-white"
+              >
+                Close
+              </button>
+            </div>
+            <UserProfile
+              profileId={selectedProfileTarget.profileId}
+              username={selectedProfileTarget.username}
+              isOwnProfile={Boolean(selectedProfileTarget.profileId && selectedProfileTarget.profileId === currentUser.id)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

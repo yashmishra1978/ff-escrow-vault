@@ -168,8 +168,16 @@ export default function TrustFooter() {
   }, [isAdmin, userId, loadComplaints]);
 
   useEffect(() => {
-    if (modal === 'proofs') loadProofs();
-    if (modal === 'complaint' || modal === 'admin_complaints') loadComplaints();
+    let active = true;
+    const run = async () => {
+      if (!active) return;
+      if (modal === 'proofs') await loadProofs();
+      if (modal === 'complaint' || modal === 'admin_complaints') await loadComplaints();
+    };
+    void run();
+    return () => {
+      active = false;
+    };
   }, [modal, loadProofs, loadComplaints]);
 
   // Inject "Verified Deals" (for all) & "Complaints" Admin section button (Admin only)
