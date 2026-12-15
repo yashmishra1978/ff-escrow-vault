@@ -1,27 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import {
-  Shield,
-  PlusCircle,
-  MessageSquare,
-  Search,
-  LogIn,
-  LogOut,
-  CheckCircle,
-  Clock,
-  XCircle,
-  Eye,
-  X,
-  Lock,
-  Loader2,
-  Play,
-  UserCheck,
-  Layers,
-  Scale,
-  AlertTriangle,
-  ShoppingBag,
-} from 'lucide-react';
+import { Shield, PlusCircle, MessageSquare, Search, LogIn, LogOut, CheckCircle, Clock, XCircle, Eye, X, Lock, Loader2, Play, UserCheck, Layers, Scale, AlertTriangle, ShoppingBag, Share2, Check } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Deal, Listing, Profile } from '@/types/marketplace';
 import SellIdForm from './SellIdForm';
@@ -50,6 +30,70 @@ const supabase = createClient();
   const [offerTarget, setOfferTarget] = useState<{ listing: Listing; mode: 'buy' | 'offer' } | null>(null);
   const [editTarget, setEditTarget] = useState<any | null>(null);
   const [galleryListing, setGalleryListing] = useState<Listing | null>(null);
+  const [copiedListingId, setCopiedListingId] = useState<string | null>(null);
+  const [sharedUrlHandled, setSharedUrlHandled] = useState(false);
+
+  const openListingGallery = (item: Listing) => {
+    setGalleryListing(item);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('id', item.id);
+      window.history.replaceState({}, '', url.toString());
+    }
+  };
+
+  const closeListingGallery = () => {
+    setGalleryListing(null);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('id')) {
+        url.searchParams.delete('id');
+        window.history.replaceState({}, '', url.toString());
+      }
+    }
+  };
+
+  const handleShareListing = async (item: Listing, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    const shareUrl = `${window.location.origin}/?id=${item.id}`;
+    const shareText = `${item.title} | UID: ${item.ff_uid} | Price: \u20B9${item.price.toLocaleString('en-IN')}`;
+
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share && /Mobi|Android|iPhone/i.test(navigator.userAgent)) {
+        await navigator.share({
+          title: `YashMishra FF Vault — ${item.title}`,
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      }
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedListingId(item.id);
+      setTimeout(() => setCopiedListingId((prev) => (prev === item.id ? null : prev)), 2200);
+    } catch {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        setCopiedListingId(item.id);
+        setTimeout(() => setCopiedListingId((prev) => (prev === item.id ? null : prev)), 2200);
+      } catch {}
+    }
+  };
+
+  useEffect(() => {
+    if (sharedUrlHandled || typeof window === 'undefined' || listings.length === 0) return;
+    const idParam = new URLSearchParams(window.location.search).get('id');
+    if (!idParam) {
+      setSharedUrlHandled(true);
+      return;
+    }
+    const matched = listings.find(
+      (l) => l.id === idParam || String(l.ff_uid) === idParam
+    );
+    if (matched) {
+      setGalleryListing(matched);
+      setSharedUrlHandled(true);
+    }
+  }, [listings, sharedUrlHandled]);
   const [activeDealId, setActiveDealId] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
@@ -599,7 +643,7 @@ const supabase = createClient();
                             )}
                             {item.images.length > 0 && (
                               <button
-                                onClick={() => setGalleryListing(item)}
+                                onClick={() => openListingGallery(item)}
                                 className="absolute bottom-3 right-3 bg-black/85 hover:bg-black text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1 border border-zinc-700"
                               >
                                 <Eye className="w-3.5 h-3.5 text-emerald-400" />
@@ -660,6 +704,18 @@ const supabase = createClient();
                                 className="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.22)]"
                               >
                                 <ShoppingBag className="w-3.5 h-3.5" /> Buy Now
+                              </button>
+                              <button
+                                type="button"
+                                title="Share ID Link"
+                                onClick={(e) => handleShareListing(item, e)}
+                                className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold bg-zinc-800/90 hover:bg-amber-500/20 text-amber-300 border border-amber-400/25 transition cursor-pointer"
+                              >
+                                {copiedListingId === item.id ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                ) : (
+                                  <Share2 className="w-3.5 h-3.5" />
+                                )}
                               </button>
                               <button
                                 onClick={() => triggerBuyOrOffer(item, 'offer')}
@@ -734,14 +790,31 @@ const supabase = createClient();
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-3xl w-full p-5 max-h-[85vh] overflow-y-auto relative space-y-6">
             <button
-              onClick={() => setGalleryListing(null)}
+              onClick={closeListingGallery}
               className="absolute top-4 right-4 text-zinc-400 hover:text-white"
             >
               <X className="w-5 h-5" />
             </button>
 
             <div>
-              <h3 className="font-bold text-white text-lg">{galleryListing.title}</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
+                <h3 className="font-bold text-white text-lg">{galleryListing.title}</h3>
+                <button
+                  type="button"
+                  onClick={(e) => handleShareListing(galleryListing, e)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/35 transition cursor-pointer"
+                >
+                  {copiedListingId === galleryListing.id ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" /> Link Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="w-3.5 h-3.5" /> Share ID Link
+                    </>
+                  )}
+                </button>
+              </div>
               <p className="text-xs text-zinc-400">
                 UID: {galleryListing.ff_uid} • Level {galleryListing.account_level} • Price:{' '}
                 <strong className="text-emerald-400">{'\u20B9'}{galleryListing.price.toLocaleString('en-IN')}</strong>
