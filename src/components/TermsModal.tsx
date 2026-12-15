@@ -71,8 +71,8 @@ export default function TermsModal({ onClose }: TermsModalProps) {
           <h3 className="text-sm font-bold text-white">4. Pricing, Minimum Offer & Service Fees</h3>
           <ul className="list-disc pl-4 space-y-1.5 text-zinc-400">
             <li><strong className="text-zinc-200">70% Minimum Offer Rule:</strong> Buyers cannot submit or counter an offer below 70% of the listed price.</li>
-            <li><strong className="text-zinc-200">Buyer Escrow Fee (6%):</strong> Added on top of the agreed offer amount to cover verification and escrow handling.</li>
-            <li><strong className="text-zinc-200">Seller Service Fee (6%):</strong> Deducted from the agreed offer amount upon successful deal completion.</li>
+            <li><strong className="text-zinc-200">Buyer Escrow Fee :</strong> Added on top of the agreed offer amount to cover verification and escrow handling.</li>
+            <li><strong className="text-zinc-200">Seller Service Fee :</strong> Deducted from the agreed offer amount upon successful deal completion.</li>
           </ul>
         </div>
 

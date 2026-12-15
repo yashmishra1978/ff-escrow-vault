@@ -325,7 +325,7 @@ export default function SellIdForm({ userProfile, onSuccess, onOpenTerms }: Sell
                 Min Buyer Offer (70%): <strong className="text-amber-400">{'\u20B9'}{minOfferAllowed.toLocaleString('en-IN')}</strong>
               </span>
               <span className="text-zinc-400">
-                Seller Fee (6%): <strong className="text-rose-400">-{'\u20B9'}{sellerFee.toLocaleString('en-IN')}</strong>
+                Seller Fee : <strong className="text-rose-400">-{'\u20B9'}{sellerFee.toLocaleString('en-IN')}</strong>
               </span>
               <span className="text-zinc-300">
                 Your Net Payout: <strong className="text-emerald-400">{'\u20B9'}{netPayout.toLocaleString('en-IN')}</strong>

@@ -105,7 +105,7 @@ export default function AdminPanel({
           <p className="text-3xl font-extrabold text-white mt-1">{deals.length}</p>
         </div>
         <div className="bg-zinc-900 border border-emerald-500/30 rounded-2xl p-5">
-          <p className="text-xs text-zinc-400 uppercase tracking-wider">Completed Commission (12%)</p>
+          <p className="text-xs text-zinc-400 uppercase tracking-wider">Completed Escrow Profit</p>
           <p className="text-3xl font-extrabold text-emerald-400 mt-1 flex items-center gap-1">
             <IndianRupee className="w-6 h-6" />
             {totalEarned.toLocaleString('en-IN')}

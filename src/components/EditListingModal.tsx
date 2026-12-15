@@ -111,7 +111,7 @@ export default function EditListingModal({ listing, onClose, onSaved }: EditList
 
   return (
     <div className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-2xl bg-[#0e0e13] border border-amber-400/30 rounded-3xl p-6 shadow-2xl space-y-5 my-8">
+      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-[#0e0e13] border border-amber-400/30 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl space-y-5 my-4 sm:my-8">
         <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
           <div>
             <h3 className="text-lg font-extrabold text-white">Edit Uploaded ID</h3>
