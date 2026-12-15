@@ -25,15 +25,40 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
-/* FF Escrow Vault Custom Theme */
+/* Stylish Golden-Black Free Fire Tactical Backdrop */
 .vault-grid-bg {
+  position: relative;
   background-color: #070709;
   background-image:
-    radial-gradient(circle at 50% -10%, rgba(250, 204, 21, 0.14), transparent 52%),
-    radial-gradient(circle at 90% 25%, rgba(16, 185, 129, 0.07), transparent 40%),
-    linear-gradient(to right, rgba(250, 204, 21, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(250, 204, 21, 0.035) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+    radial-gradient(ellipse at 50% 0%, rgba(251, 191, 36, 0.22), rgba(217, 119, 6, 0.08) 42%, transparent 72%),
+    radial-gradient(circle at 15% 35%, rgba(245, 158, 11, 0.14), transparent 45%),
+    radial-gradient(circle at 85% 65%, rgba(234, 179, 8, 0.12), transparent 48%),
+    repeating-linear-gradient(
+      -35deg,
+      rgba(250, 204, 21, 0.03) 0px,
+      rgba(250, 204, 21, 0.03) 1px,
+      transparent 1px,
+      transparent 28px
+    ),
+    linear-gradient(to right, rgba(250, 204, 21, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(250, 204, 21, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, auto, 44px 44px, 44px 44px;
+}
+
+.vault-grid-bg::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(circle at 50% 18%, rgba(250, 204, 21, 0.12), transparent 55%),
+    linear-gradient(180deg, rgba(7, 7, 9, 0.25) 0%, rgba(7, 7, 9, 0.55) 60%, rgba(7, 7, 9, 0.85) 100%);
+}
+
+.vault-grid-bg > * {
+  position: relative;
+  z-index: 1;
 }
 
 ::-webkit-scrollbar {
