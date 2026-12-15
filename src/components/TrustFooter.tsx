@@ -206,7 +206,8 @@ export default function TrustFooter() {
             });
             const verifiedBtn = document.getElementById('nav-verified-deals-btn');
             (verifiedBtn || anchor).insertAdjacentElement('afterend', cBtn);
-          } else {
+          } else if (existingAdminNav.dataset.count !== String(pendingCount)) {
+            existingAdminNav.dataset.count = String(pendingCount);
             existingAdminNav.innerHTML = `<span>Complaints</span>${badgeHtml}`;
           }
         } else if (existingAdminNav) {
@@ -242,7 +243,7 @@ export default function TrustFooter() {
               setModal('admin_complaints');
             });
             adminTabAnchor.parentElement.appendChild(tabBtn);
-          } else {
+          } else if (existingPanelTab.textContent !== labelText) {
             existingPanelTab.textContent = labelText;
           }
         }
