@@ -486,29 +486,70 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
           <div className="text-sm text-zinc-400 py-4">No {activeTab} IDs yet.</div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {activeList.map((item) => {
+            {activeList.map((item: any) => {
               const isSelected = selectedListingId === item.id;
+              const ownerId = item.seller_id || item.user_id || item.owner_id;
+              const isOwnItem = Boolean(currentUserId && ownerId && currentUserId === ownerId);
+              const priceVal = Number(item.price || 0);
+              const minOffer = Math.ceil(priceVal * 0.7);
+              const coverImg = Array.isArray(item.images) && item.images.length > 0 ? item.images[0] : '';
               return (
                 <div
                   key={item.id}
                   onClick={() => setSelectedListingId(isSelected ? null : item.id)}
-                  className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-amber-400/50 transition cursor-pointer space-y-2"
+                  className="p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800 hover:border-amber-400/50 transition cursor-pointer space-y-3"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <div className="font-medium text-sm text-white">{item.title || 'FF Account'}</div>
-                      <div className="text-xs text-zinc-400 capitalize">{item.status || activeTab}</div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      {coverImg ? (
+                        <img
+                          src={coverImg}
+                          alt={item.title || 'FF Account'}
+                          className="w-16 h-16 rounded-xl object-cover border border-zinc-800 shrink-0"
+                        />
+                      ) : null}
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
+                          {item.ff_uid ? <span>UID: <strong className="text-zinc-200">{item.ff_uid}</strong></span> : null}
+                          {item.account_level ? <span>? Lv. {item.account_level}</span> : null}
+                          <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 capitalize">
+                            {item.status || activeTab}
+                          </span>
+                        </div>
+                        <div className="font-bold text-sm text-white">{item.title || 'FF Account'}</div>
+                        {priceVal > 0 ? (
+                          <div className="text-xs text-zinc-400">
+                            Price: <strong className="text-emerald-400 text-sm">?{priceVal.toLocaleString('en-IN')}</strong>
+                            {!isOwnItem ? <span className="ml-2 text-zinc-500">? Min Offer: ?{minOffer.toLocaleString('en-IN')}</span> : null}
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
-                    {item.price ? (
-                      <div className="font-bold text-emerald-400 text-sm">
-                        ?{Number(item.price).toLocaleString('en-IN')}
+
+                    {onSelectListingOffer && !isOwnItem && priceVal > 0 ? (
+                      <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => onSelectListingOffer(item, 'buy')}
+                          className="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs py-2 px-3 rounded-xl transition cursor-pointer"
+                        >
+                          Buy Now
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onSelectListingOffer(item, 'offer')}
+                          className="bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold text-xs py-2 px-3 rounded-xl transition cursor-pointer"
+                        >
+                          Make Offer
+                        </button>
                       </div>
                     ) : null}
                   </div>
+
                   {isSelected && (
-                    <div className="pt-2 border-t border-zinc-800 text-xs text-zinc-300 flex flex-wrap items-center justify-between gap-2">
-                      <span>ID: <strong className="text-amber-400">{item.id}</strong></span>
-                      <span>Status: <strong className="capitalize text-white">{item.status || activeTab}</strong></span>
+                    <div className="pt-2.5 border-t border-zinc-800 text-xs text-zinc-300 flex flex-wrap items-center justify-between gap-2">
+                      <span>Listing ID: <strong className="text-amber-400">{item.id}</strong></span>
+                      {item.ff_uid ? <span>FF UID: <strong className="text-white">{item.ff_uid}</strong></span> : null}
                       {item.created_at ? (
                         <span className="text-zinc-400">
                           {new Date(item.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
