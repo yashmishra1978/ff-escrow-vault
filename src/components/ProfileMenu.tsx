@@ -1,22 +1,29 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import UserProfile from './UserProfile';
 
 export default function ProfileMenu() {
   const [userId, setUserId] = useState<string | null>(null);
+  const userIdRef = useRef<string | null>(null);
   const [open, setOpen] = useState(false);
   const [selectedProfileId, setSelectedProfileId] = useState<string | undefined>(undefined);
   const [selectedUsername, setSelectedUsername] = useState<string | undefined>(undefined);
+  const [isOwn, setIsOwn] = useState(false);
 
   useEffect(() => {
     let active = true;
-    supabase.auth.getUser().then(({ data }) => {
-      if (active) setUserId(data.user?.id ?? null);
+    const syncUser = (id: string | null) => {
+      userIdRef.current = id;
+      if (active) setUserId(id);
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      syncUser(data.session?.user?.id ?? null);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active) setUserId(session?.user?.id ?? null);
+      syncUser(session?.user?.id ?? null);
     });
     return () => {
       active = false;
@@ -45,17 +52,19 @@ export default function ProfileMenu() {
         el.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (isNavbar && userId) {
-            setSelectedProfileId(userId);
-            setSelectedUsername(undefined);
+          if (isNavbar) {
+            setSelectedProfileId(userIdRef.current || undefined);
+            setSelectedUsername(text);
+            setIsOwn(true);
           } else {
             setSelectedProfileId(undefined);
             setSelectedUsername(text);
+            setIsOwn(false);
           }
           setOpen(true);
         });
 
-        if (isNavbar && userId) {
+        if (isNavbar) {
           const icon = document.createElement('span');
           icon.setAttribute('aria-hidden', 'true');
           icon.style.marginLeft = '6px';
@@ -90,7 +99,7 @@ export default function ProfileMenu() {
             Close
           </button>
         </div>
-        <UserProfile profileId={selectedProfileId} username={selectedUsername} />
+        <UserProfile profileId={selectedProfileId} username={selectedUsername} isOwnProfile={isOwn} />
       </div>
     </div>
   );

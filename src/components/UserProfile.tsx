@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 interface UserProfileProps {
   profileId?: string;
   username?: string;
+  isOwnProfile?: boolean;
 }
 
 interface PublicProfile {
@@ -35,12 +36,13 @@ interface ListingItem {
 
 const ADMIN_EMAIL = 'yashmishrabolte@gmail.com';
 
-export default function UserProfile({ profileId, username }: UserProfileProps) {
+export default function UserProfile({ profileId, username, isOwnProfile = false }: UserProfileProps) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [activeTab, setActiveTab] = useState<'uploaded' | 'sold' | 'bought'>('uploaded');
+  const [activeTab, setActiveTab] = useState<'uploaded' | 'sold' | 'bought' | 'details'>(
+    isOwnProfile ? 'details' : 'uploaded'
+  );
 
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -53,7 +55,7 @@ export default function UserProfile({ profileId, username }: UserProfileProps) {
   const [soldIds, setSoldIds] = useState<ListingItem[]>([]);
   const [boughtIds, setBoughtIds] = useState<ListingItem[]>([]);
 
-  const isOwner = Boolean(viewerId && targetId && viewerId === targetId);
+  const isOwner = Boolean(isOwnProfile || (viewerId && targetId && viewerId === targetId));
   const canSeePrivate = isOwner || isAdmin;
 
   useEffect(() => {
@@ -63,14 +65,19 @@ export default function UserProfile({ profileId, username }: UserProfileProps) {
       setLoading(true);
       setNotice(null);
       try {
-        const { data: authData } = await supabase.auth.getUser();
-        const me = authData?.user ?? null;
+        const { data: sessionData } = await supabase.auth.getSession();
+        let me = sessionData?.session?.user ?? null;
+        if (!me) {
+          const { data: authData } = await supabase.auth.getUser();
+          me = authData?.user ?? null;
+        }
         if (!active) return;
 
         setViewerId(me?.id ?? null);
-        setIsAdmin((me?.email || '').toLowerCase() === ADMIN_EMAIL);
+        const adminCheck = (me?.email || '').toLowerCase() === ADMIN_EMAIL;
+        setIsAdmin(adminCheck);
 
-        let resolvedId = profileId || null;
+        let resolvedId = profileId || (isOwnProfile ? me?.id || null : null);
 
         if (!resolvedId && username) {
           const cleanName = username.replace(/^@/, '').trim();
@@ -88,10 +95,11 @@ export default function UserProfile({ profileId, username }: UserProfileProps) {
 
         if (!resolvedId) {
           if (active) {
+            const fallbackName = username ? username.replace(/^@/, '') : 'User';
             setPub({
               id: '',
-              username: username ? username.replace(/^@/, '') : 'User',
-              full_name: username ? username.replace(/^@/, '') : 'User',
+              username: fallbackName,
+              full_name: fallbackName,
               bio: 'Is user ne abhi apni profile setup nahi ki hai.',
             });
             setTargetId(null);
@@ -107,19 +115,22 @@ export default function UserProfile({ profileId, username }: UserProfileProps) {
           .eq('id', resolvedId)
           .maybeSingle();
 
+        const cleanPropName = username ? username.replace(/^@/, '') : '';
+        const emailPrefix = me?.id === resolvedId ? (me.email?.split('@')[0] || '') : '';
+
         if (active) {
           setPub(
             pubRow || {
               id: resolvedId,
-              full_name: me?.id === resolvedId ? (me.user_metadata?.full_name || me.email?.split('@')[0] || 'User') : (username?.replace(/^@/, '') || 'User'),
-              username: username?.replace(/^@/, '') || me?.email?.split('@')[0] || 'user',
+              full_name: cleanPropName || me?.user_metadata?.full_name || emailPrefix || 'User',
+              username: cleanPropName || emailPrefix || 'user',
               avatar_url: '',
               bio: '',
             }
           );
         }
 
-        if (me && (me.id === resolvedId || (me.email || '').toLowerCase() === ADMIN_EMAIL)) {
+        if (isOwnProfile || (me && (me.id === resolvedId || adminCheck))) {
           const { data: privRow } = await supabase
             .from('private_user_details')
             .select('email, whatsapp, phone, instagram, discord, upi_id')
@@ -129,7 +140,7 @@ export default function UserProfile({ profileId, username }: UserProfileProps) {
           if (active) {
             setPriv(
               privRow || {
-                email: me.id === resolvedId ? (me.email || '') : '',
+                email: me?.id === resolvedId ? (me.email || '') : '',
                 whatsapp: '',
                 phone: '',
                 instagram: '',
@@ -140,7 +151,6 @@ export default function UserProfile({ profileId, username }: UserProfileProps) {
           }
         }
 
-        // Load Uploaded & Sold listings safely
         const { data: sellerListings } = await supabase
           .from('listings')
           .select('id, title, price, status, created_at')
@@ -150,7 +160,6 @@ export default function UserProfile({ profileId, username }: UserProfileProps) {
         const allUploaded = (sellerListings as ListingItem[]) || [];
         const soldList = allUploaded.filter((x) => (x.status || '').toLowerCase() === 'sold');
 
-        // Load Bought deals safely
         const { data: buyerDeals } = await supabase
           .from('deals')
           .select('id, status, created_at')
@@ -180,7 +189,7 @@ export default function UserProfile({ profileId, username }: UserProfileProps) {
     return () => {
       active = false;
     };
-  }, [profileId, username]);
+  }, [profileId, username, isOwnProfile]);
 
   async function handleAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -194,7 +203,7 @@ export default function UserProfile({ profileId, username }: UserProfileProps) {
       if (upErr) throw upErr;
       const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(filePath);
       setPub((prev) => ({ ...prev, avatar_url: urlData.publicUrl }));
-      setNotice('Logo upload ho gaya. Save Changes par click karein.');
+      setNotice('Logo upload ho gaya. Save Details par click karein.');
     } catch {
       setNotice('Logo upload fail hua. Storage bucket check karein.');
     } finally {
@@ -204,13 +213,14 @@ export default function UserProfile({ profileId, username }: UserProfileProps) {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    if (!targetId || !isOwner) return;
+    const saveId = targetId || viewerId;
+    if (!saveId || !isOwner) return;
     setSaving(true);
     setNotice(null);
     try {
       const { error: pubErr } = await supabase.from('public_profiles').upsert(
         {
-          id: targetId,
+          id: saveId,
           full_name: pub.full_name || '',
           username: pub.username || '',
           avatar_url: pub.avatar_url || '',
@@ -222,7 +232,7 @@ export default function UserProfile({ profileId, username }: UserProfileProps) {
 
       const { error: privErr } = await supabase.from('private_user_details').upsert(
         {
-          user_id: targetId,
+          user_id: saveId,
           email: priv.email || '',
           whatsapp: priv.whatsapp || '',
           phone: priv.phone || '',
@@ -234,8 +244,7 @@ export default function UserProfile({ profileId, username }: UserProfileProps) {
       );
       if (privErr) throw privErr;
 
-      setNotice('Profile aur contact details save ho gayi.');
-      setEditing(false);
+      setNotice('User details save ho gayi.');
     } catch {
       setNotice('Save karne mein error aaya. Dobara try karein.');
     } finally {
@@ -252,7 +261,6 @@ export default function UserProfile({ profileId, username }: UserProfileProps) {
 
   return (
     <div className="space-y-5 text-white">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
         <div className="flex items-center gap-4">
           {pub.avatar_url ? (
@@ -272,17 +280,16 @@ export default function UserProfile({ profileId, username }: UserProfileProps) {
         {isOwner ? (
           <button
             type="button"
-            onClick={() => setEditing((v) => !v)}
+            onClick={() => setActiveTab('details')}
             className="px-4 py-2 rounded-lg bg-amber-400 text-black font-semibold text-sm cursor-pointer self-start sm:self-auto"
           >
-            {editing ? 'Cancel Edit' : 'Edit Profile'}
+            User Details (Optional)
           </button>
         ) : null}
       </div>
 
       {notice ? <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-700 text-sm text-amber-300">{notice}</div> : null}
 
-      {/* Stats Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-3 rounded-xl bg-zinc-900 border border-zinc-800">
           <div className="text-xs text-zinc-400">Total Transactions</div>
@@ -302,122 +309,19 @@ export default function UserProfile({ profileId, username }: UserProfileProps) {
         </div>
       </div>
 
-      {/* Edit Form (Owner Only) */}
-      {isOwner && editing ? (
-        <form onSubmit={handleSave} className="space-y-4 p-4 rounded-xl bg-zinc-900 border border-zinc-800">
-          <h3 className="font-semibold text-base text-amber-400">Edit Public & Contact Details</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="text-xs text-zinc-400 space-y-1">
-              <span>Full Name</span>
-              <input
-                type="text"
-                value={pub.full_name || ''}
-                onChange={(e) => setPub({ ...pub, full_name: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
-              />
-            </label>
-            <label className="text-xs text-zinc-400 space-y-1">
-              <span>Username</span>
-              <input
-                type="text"
-                value={pub.username || ''}
-                onChange={(e) => setPub({ ...pub, username: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
-              />
-            </label>
-            <label className="text-xs text-zinc-400 space-y-1 sm:col-span-2">
-              <span>Bio</span>
-              <textarea
-                rows={2}
-                value={pub.bio || ''}
-                onChange={(e) => setPub({ ...pub, bio: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
-              />
-            </label>
-            <label className="text-xs text-zinc-400 space-y-1 sm:col-span-2">
-              <span>Upload Logo / Avatar</span>
-              <input type="file" accept="image/*" onChange={handleAvatarUpload} className="block w-full text-xs text-zinc-300" />
-            </label>
-          </div>
-
-          <div className="border-t border-zinc-800 pt-3">
-            <p className="text-xs text-zinc-400 mb-2">Private Contact Details (Sirf aapko aur Admin ko dikhenge)</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                type="email"
-                placeholder="Email"
-                value={priv.email || ''}
-                onChange={(e) => setPriv({ ...priv, email: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
-              />
-              <input
-                type="text"
-                placeholder="WhatsApp Number"
-                value={priv.whatsapp || ''}
-                onChange={(e) => setPriv({ ...priv, whatsapp: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
-              />
-              <input
-                type="text"
-                placeholder="Phone Number"
-                value={priv.phone || ''}
-                onChange={(e) => setPriv({ ...priv, phone: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
-              />
-              <input
-                type="text"
-                placeholder="UPI ID"
-                value={priv.upi_id || ''}
-                onChange={(e) => setPriv({ ...priv, upi_id: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
-              />
-              <input
-                type="text"
-                placeholder="Instagram"
-                value={priv.instagram || ''}
-                onChange={(e) => setPriv({ ...priv, instagram: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
-              />
-              <input
-                type="text"
-                placeholder="Discord"
-                value={priv.discord || ''}
-                onChange={(e) => setPriv({ ...priv, discord: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-4 py-2 rounded-lg bg-emerald-500 text-black font-semibold text-sm cursor-pointer disabled:opacity-50"
-          >
-            {saving ? 'Saving...' : 'Save Changes'}
-          </button>
-        </form>
-      ) : null}
-
-      {/* Private Details View (Owner & Admin Only) */}
-      {canSeePrivate && !editing ? (
-        <div className="p-4 rounded-xl bg-zinc-900 border border-zinc-800 space-y-2">
-          <div className="text-xs font-semibold uppercase tracking-wide text-amber-400">
-            Private Contact Details {isAdmin && !isOwner ? '(Admin View)' : '(Only visible to you & Admin)'}
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-zinc-300">
-            <div>Email: {priv.email || 'Not set'}</div>
-            <div>WhatsApp: {priv.whatsapp || 'Not set'}</div>
-            <div>Phone: {priv.phone || 'Not set'}</div>
-            <div>UPI: {priv.upi_id || 'Not set'}</div>
-            <div>Instagram: {priv.instagram || 'Not set'}</div>
-            <div>Discord: {priv.discord || 'Not set'}</div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* IDs Tabs */}
       <div className="space-y-3">
-        <div className="flex gap-2 border-b border-zinc-800 pb-2">
+        <div className="flex flex-wrap gap-2 border-b border-zinc-800 pb-2">
+          {canSeePrivate ? (
+            <button
+              type="button"
+              onClick={() => setActiveTab('details')}
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium cursor-pointer ${
+                activeTab === 'details' ? 'bg-amber-400 text-black' : 'bg-zinc-900 text-zinc-300 border border-zinc-800'
+              }`}
+            >
+              User Details (Optional)
+            </button>
+          ) : null}
           {(['uploaded', 'sold', 'bought'] as const).map((tab) => (
             <button
               key={tab}
@@ -432,7 +336,127 @@ export default function UserProfile({ profileId, username }: UserProfileProps) {
           ))}
         </div>
 
-        {activeList.length === 0 ? (
+        {activeTab === 'details' && canSeePrivate ? (
+          isOwner ? (
+            <form onSubmit={handleSave} className="space-y-4 p-4 rounded-xl bg-zinc-900 border border-zinc-800">
+              <div>
+                <h3 className="font-semibold text-base text-amber-400">User Details (Optional)</h3>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Sabhi fields optional hain. Jitni details aap chahein utni hi fill karein.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="text-xs text-zinc-400 space-y-1">
+                  <span>Full Name (Optional)</span>
+                  <input
+                    type="text"
+                    placeholder="Apna naam likhein"
+                    value={pub.full_name || ''}
+                    onChange={(e) => setPub({ ...pub, full_name: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
+                  />
+                </label>
+                <label className="text-xs text-zinc-400 space-y-1">
+                  <span>Username (Optional)</span>
+                  <input
+                    type="text"
+                    placeholder="Username"
+                    value={pub.username || ''}
+                    onChange={(e) => setPub({ ...pub, username: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
+                  />
+                </label>
+                <label className="text-xs text-zinc-400 space-y-1 sm:col-span-2">
+                  <span>Bio (Optional)</span>
+                  <textarea
+                    rows={2}
+                    placeholder="Apne baare mein chhota bio likhein..."
+                    value={pub.bio || ''}
+                    onChange={(e) => setPub({ ...pub, bio: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
+                  />
+                </label>
+                <label className="text-xs text-zinc-400 space-y-1 sm:col-span-2">
+                  <span>Profile Logo / Photo (Optional)</span>
+                  <input type="file" accept="image/*" onChange={handleAvatarUpload} className="block w-full text-xs text-zinc-300" />
+                </label>
+              </div>
+
+              <div className="border-t border-zinc-800 pt-3">
+                <p className="text-xs text-zinc-400 mb-2">
+                  Private Contact Details (Optional — Sirf aapko aur Admin ko dikhenge)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="email"
+                    placeholder="Email (Optional)"
+                    value={priv.email || ''}
+                    onChange={(e) => setPriv({ ...priv, email: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="WhatsApp Number (Optional)"
+                    value={priv.whatsapp || ''}
+                    onChange={(e) => setPriv({ ...priv, whatsapp: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Phone Number (Optional)"
+                    value={priv.phone || ''}
+                    onChange={(e) => setPriv({ ...priv, phone: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="UPI ID (Optional)"
+                    value={priv.upi_id || ''}
+                    onChange={(e) => setPriv({ ...priv, upi_id: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Instagram (Optional)"
+                    value={priv.instagram || ''}
+                    onChange={(e) => setPriv({ ...priv, instagram: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Discord (Optional)"
+                    value={priv.discord || ''}
+                    onChange={(e) => setPriv({ ...priv, discord: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 rounded-lg bg-emerald-500 text-black font-semibold text-sm cursor-pointer disabled:opacity-50"
+              >
+                {saving ? 'Saving...' : 'Save Details'}
+              </button>
+            </form>
+          ) : (
+            <div className="p-4 rounded-xl bg-zinc-900 border border-zinc-800 space-y-2">
+              <div className="text-xs font-semibold uppercase tracking-wide text-amber-400">
+                Private Contact Details (Admin View)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-zinc-300">
+                <div>Email: {priv.email || 'Not set'}</div>
+                <div>WhatsApp: {priv.whatsapp || 'Not set'}</div>
+                <div>Phone: {priv.phone || 'Not set'}</div>
+                <div>UPI: {priv.upi_id || 'Not set'}</div>
+                <div>Instagram: {priv.instagram || 'Not set'}</div>
+                <div>Discord: {priv.discord || 'Not set'}</div>
+              </div>
+            </div>
+          )
+        ) : activeList.length === 0 ? (
           <div className="text-sm text-zinc-400 py-4">Abhi koi {activeTab} ID nahi hai.</div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
