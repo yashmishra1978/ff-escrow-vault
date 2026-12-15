@@ -234,7 +234,7 @@ const supabase = createClient();
   };
 
   return (
-    <div className="min-h-screen vault-grid-bg text-zinc-100 flex flex-col justify-between relative overflow-x-hidden">
+    <div className="min-h-screen vault-grid-bg text-zinc-100 flex flex-col justify-between relative overflow-x-hidden flex-1">
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
         <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[680px] h-[280px] rounded-full bg-amber-400/10 blur-[120px]" />
         <div className="absolute bottom-0 right-0 w-[420px] h-[260px] rounded-full bg-emerald-500/5 blur-[120px]" />
@@ -342,7 +342,7 @@ const supabase = createClient();
           </div>
         </header>
 
-        <main className="max-w-6xl mx-auto px-4 py-8">
+        <main className="max-w-6xl mx-auto px-4 py-8 flex-1 w-full">
           {activeDealId && profile ? (
             <DealRoom
               dealId={activeDealId}
@@ -667,7 +667,7 @@ const supabase = createClient();
         </main>
       </div>
 
-      <footer className="relative z-10 border-t border-amber-400/15 bg-[#08080b]/90 backdrop-blur-md py-6 px-4 mt-12">
+      <footer className="relative z-10 border-t border-amber-400/15 bg-[#08080b]/90 backdrop-blur-md py-6 px-4 mt-auto">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
           <div className="flex flex-col sm:flex-row items-center gap-3">
             <BrandLogo compact />
