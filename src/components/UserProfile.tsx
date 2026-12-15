@@ -1,4 +1,5 @@
 'use client';
+import EditListingModal from './EditListingModal';
 
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
@@ -43,6 +44,8 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [galleryItem, setGalleryItem] = useState<any | null>(null);
+  const [editItem, setEditItem] = useState<any | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [galleryIdx, setGalleryIdx] = useState(0);
   const [activeTab, setActiveTab] = useState<'uploaded' | 'sold' | 'purchased' | 'details'>(
     isOwnProfile ? 'details' : 'uploaded'
@@ -216,7 +219,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
     return () => {
       active = false;
     };
-  }, [profileId, username, isOwnProfile]);
+  }, [profileId, username, isOwnProfile, refreshKey]);
 
   async function handleAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -596,8 +599,19 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
                           </button>
                         </div>
                       ) : (
-                        <div className="text-[11px] text-zinc-400 capitalize bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-center">
+                        <div className="space-y-2">
+                          {(isOwnProfile || isOwnItem) && item.status !== 'sold' && (
+                            <button
+                              type="button"
+                              onClick={() => setEditItem(item)}
+                              className="w-full bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border border-amber-400/40 font-bold text-xs py-2 px-3 rounded-xl transition cursor-pointer"
+                            >
+                              Edit Caption / Photos
+                            </button>
+                          )}
+                          <div className="text-[11px] text-zinc-400 capitalize bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-center">
                           Status: {item.status || activeTab}
+                        </div>
                         </div>
                       )}
                     </div>
@@ -656,6 +670,17 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
             )}
           </div>
         </div>
+      )}
+    
+      {editItem && (
+        <EditListingModal
+          listing={editItem}
+          onClose={() => setEditItem(null)}
+          onSaved={() => {
+            setEditItem(null);
+            setRefreshKey((k) => k + 1);
+          }}
+        />
       )}
     </div>
   );

@@ -11,10 +11,17 @@ interface EditListingModalProps {
 }
 
 export default function EditListingModal({ listing, onClose, onSaved }: EditListingModalProps) {
+  const existingImages: string[] = Array.isArray(listing.images) ? listing.images : [];
   const [title, setTitle] = useState<string>(listing.title || '');
-  const [profileUrl, setProfileUrl] = useState<string>(listing['profile_image_url'] || '');
+  const [profileUrl, setProfileUrl] = useState<string>(
+    existingImages[0] || listing.profile_image_url || ''
+  );
   const [collectionUrls, setCollectionUrls] = useState<string[]>(
-    Array.isArray(listing['collection_images']) ? listing['collection_images'] : []
+    existingImages.length > 1
+      ? existingImages.slice(1)
+      : Array.isArray(listing.collection_images)
+      ? listing.collection_images
+      : []
   );
   const [uploadingProfile, setUploadingProfile] = useState(false);
   const [uploadingCollection, setUploadingCollection] = useState(false);
@@ -77,13 +84,15 @@ export default function EditListingModal({ listing, onClose, onSaved }: EditList
     setError(null);
     setSaving(true);
     try {
+      const mergedImages = [profileUrl, ...collectionUrls].filter(Boolean);
+      const payload: Record<string, any> = {
+        title: title.trim(),
+        images: mergedImages,
+      };
+
       const { error: updateErr } = await supabase
         .from('listings')
-        .update({
-          title: title.trim(),
-          profile_image_url: profileUrl,
-          collection_images: collectionUrls,
-        })
+        .update(payload)
         .eq('id', listing.id);
 
       if (updateErr) throw updateErr;
@@ -96,14 +105,15 @@ export default function EditListingModal({ listing, onClose, onSaved }: EditList
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
       <div className="w-full max-w-2xl bg-[#0e0e13] border border-amber-400/30 rounded-3xl p-6 shadow-2xl space-y-5 my-8">
         <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
           <div>
-            <h3 className="text-lg font-extrabold text-white">Edit Submitted ID</h3>
+            <h3 className="text-lg font-extrabold text-white">Edit Uploaded ID</h3>
             <p className="text-xs text-zinc-400">UID: {listing.ff_uid}</p>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="p-2 rounded-xl bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800"
           >
@@ -117,7 +127,6 @@ export default function EditListingModal({ listing, onClose, onSaved }: EditList
           </div>
         )}
 
-        {/* Caption / Title */}
         <div className="space-y-1.5">
           <label className="text-xs font-bold uppercase tracking-wider text-amber-300">
             Caption / Title
@@ -131,7 +140,6 @@ export default function EditListingModal({ listing, onClose, onSaved }: EditList
           />
         </div>
 
-        {/* Profile Photo */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <label className="text-xs font-bold uppercase tracking-wider text-amber-300">
@@ -156,7 +164,6 @@ export default function EditListingModal({ listing, onClose, onSaved }: EditList
           )}
         </div>
 
-        {/* Collection Images */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <label className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
@@ -192,7 +199,6 @@ export default function EditListingModal({ listing, onClose, onSaved }: EditList
           )}
         </div>
 
-        {/* Actions */}
         <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-zinc-800">
           <button
             type="button"
