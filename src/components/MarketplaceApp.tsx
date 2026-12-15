@@ -342,7 +342,7 @@ const supabase = createClient();
           </div>
         </header>
 
-        <main className="max-w-6xl mx-auto px-4 py-8 flex-1 w-full pb-24">
+        <main className="max-w-6xl mx-auto px-4 py-8 flex-1 w-full pb-12">
           {activeDealId && profile ? (
             <DealRoom
               dealId={activeDealId}
@@ -667,7 +667,7 @@ const supabase = createClient();
         </main>
       </div>
 
-      <footer className="fixed bottom-0 left-0 right-0 z-30 border-t border-amber-400/15 bg-[#08080b]/95 backdrop-blur-md py-4 px-4">
+      <footer className="relative z-10 border-t border-amber-400/15 bg-[#08080b]/90 backdrop-blur-md py-6 px-4 mt-auto">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
           <div className="flex flex-col sm:flex-row items-center gap-3">
             <BrandLogo compact />

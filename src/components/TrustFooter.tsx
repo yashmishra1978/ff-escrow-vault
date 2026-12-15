@@ -450,7 +450,7 @@ export default function TrustFooter() {
         </button>
       ) : null}
 
-      <footer className="border-t border-zinc-800/80 bg-zinc-950/90 text-zinc-300">
+      <footer className="relative z-10 border-t border-zinc-800/80 bg-[#08080b]/95 backdrop-blur-md text-zinc-300">
         <div className="max-w-6xl mx-auto px-4 py-8 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="text-center md:text-left">
             <div className="text-lg font-black tracking-wider bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-500 bg-clip-text text-transparent">
