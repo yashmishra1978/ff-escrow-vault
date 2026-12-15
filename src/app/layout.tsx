@@ -4,9 +4,24 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'YashMishra | Verified Account Escrow Marketplace',
+  metadataBase: new URL('https://ff-escrow-vault.vercel.app'),
+  title: 'YashMishra | FF Escrow Vault — Verified Free Fire IDs',
   description:
-    'Admin-verified Free Fire account marketplace protected by a 2-Step Binding Escrow workflow.',
+    'Buy & sell verified Free Fire accounts safely with YashMishra 2-Step Admin Escrow. Trusted since 2017.',
+  openGraph: {
+    title: 'YashMishra | FF Escrow Vault — Verified Free Fire IDs',
+    description:
+      'Buy & sell verified Free Fire accounts safely with YashMishra 2-Step Admin Escrow. Trusted since 2017.',
+    url: 'https://ff-escrow-vault.vercel.app',
+    siteName: 'YashMishra FF Escrow Vault',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'YashMishra | FF Escrow Vault',
+    description:
+      'Verified Free Fire Accounts with 100% Protected 2-Step Admin Escrow.',
+  },
 };
 
 export default function RootLayout({
