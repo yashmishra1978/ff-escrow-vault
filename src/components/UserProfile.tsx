@@ -110,7 +110,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
               id: '',
               username: fallbackName,
               full_name: fallbackName,
-              bio: 'Is user ne abhi apni profile setup nahi ki hai.',
+              bio: 'This user has not set up their profile yet.',
             });
             setTargetId(null);
           }
@@ -202,7 +202,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
           setBoughtIds(boughtList);
         }
       } catch {
-        if (active) setNotice('Profile load karne mein issue aaya.');
+        if (active) setNotice('Failed to load profile.');
       } finally {
         if (active) setLoading(false);
       }
@@ -226,9 +226,9 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
       if (upErr) throw upErr;
       const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(filePath);
       setPub((prev) => ({ ...prev, avatar_url: urlData.publicUrl }));
-      setNotice('Logo upload ho gaya. Save Details par click karein.');
+      setNotice('Logo uploaded. Click Save Details to apply.');
     } catch {
-      setNotice('Logo upload fail hua. Storage bucket check karein.');
+      setNotice('Logo upload failed. Check the storage bucket.');
     } finally {
       setSaving(false);
     }
@@ -267,16 +267,16 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
       );
       if (privErr) throw privErr;
 
-      setNotice('User details save ho gayi.');
+      setNotice('User details saved.');
     } catch {
-      setNotice('Save karne mein error aaya. Dobara try karein.');
+      setNotice('Failed to save details. Please try again.');
     } finally {
       setSaving(false);
     }
   }
 
   if (loading) {
-    return <div className="p-6 text-sm text-zinc-300">Profile load ho rahi hai...</div>;
+    return <div className="p-6 text-sm text-zinc-300">Loading profile...</div>;
   }
 
   const totalTransactions = soldIds.length + boughtIds.length;
@@ -365,7 +365,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
               <div>
                 <h3 className="font-semibold text-base text-amber-400">User Details (Optional)</h3>
                 <p className="text-xs text-zinc-400 mt-0.5">
-                  Sabhi fields optional hain. Jitni details aap chahein utni hi fill karein.
+                  All fields are optional. Fill in as much or as little as you want.
                 </p>
               </div>
 
@@ -394,7 +394,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
                   <span>Bio (Optional)</span>
                   <textarea
                     rows={2}
-                    placeholder="Apne baare mein chhota bio likhein..."
+                    placeholder="Write a short bio about yourself..."
                     value={pub.bio || ''}
                     onChange={(e) => setPub({ ...pub, bio: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
@@ -480,7 +480,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
             </div>
           )
         ) : activeList.length === 0 ? (
-          <div className="text-sm text-zinc-400 py-4">Abhi koi {activeTab} ID nahi hai.</div>
+          <div className="text-sm text-zinc-400 py-4">No {activeTab} IDs yet.</div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {activeList.map((item) => (

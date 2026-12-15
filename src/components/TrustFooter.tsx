@@ -293,9 +293,9 @@ export default function TrustFooter() {
       if (error) throw error;
       const { data } = supabase.storage.from('avatars').getPublicUrl(path);
       setPImageUrl(data.publicUrl);
-      setProofNotice('Screenshot upload ho gaya. Ab Add Verified Deal par click karein.');
+      setProofNotice('Screenshot uploaded. Click Add Verified Deal now.');
     } catch {
-      setProofNotice('Upload fail hua, dobara try karein.');
+      setProofNotice('Upload failed. Please try again.');
     } finally {
       setUploading(false);
     }
@@ -314,13 +314,13 @@ export default function TrustFooter() {
       created_by: userId,
     });
     if (error) {
-      setProofNotice('Add karne mein error aaya: ' + error.message);
+      setProofNotice('Error adding verified deal: ' + error.message);
     } else {
       setPTitle('');
       setPAmount('');
       setPDesc('');
       setPImageUrl('');
-      setProofNotice('Verified deal add ho gaya.');
+      setProofNotice('Verified deal added.');
       await loadProofs();
     }
     setUploading(false);
@@ -343,9 +343,9 @@ export default function TrustFooter() {
       if (error) throw error;
       const { data } = supabase.storage.from('avatars').getPublicUrl(path);
       setCEvidenceUrl(data.publicUrl);
-      setCompNotice('Screenshot attach ho gaya. Ab Submit Complaint par click karein.');
+      setCompNotice('Screenshot attached. Click Submit Complaint now.');
     } catch {
-      setCompNotice('Screenshot upload fail hua (optional hai, aap bina screenshot bhi submit kar sakte hain).');
+      setCompNotice('Screenshot upload failed (optional?you can submit without a screenshot).');
     } finally {
       setUploadingEvidence(false);
     }
@@ -368,14 +368,14 @@ export default function TrustFooter() {
       status: 'Pending',
     });
     if (error) {
-      setCompNotice('Submit fail hua: ' + error.message);
+      setCompNotice('Submission failed: ' + error.message);
     } else {
       setCSubject('');
       setCDealRef('');
       setCContact('');
       setCMessage('');
       setCEvidenceUrl('');
-      setCompNotice('Aapki complaint submit ho gayi hai. Admin jaldi review karke reply karenge.');
+      setCompNotice('Your complaint has been submitted. Admin will review and reply shortly.');
       await loadComplaints();
     }
     setSubmitting(false);
@@ -396,9 +396,9 @@ export default function TrustFooter() {
       .eq('id', id);
 
     if (error) {
-      setAdminNotice('Update fail hua: ' + error.message);
+      setAdminNotice('Update failed: ' + error.message);
     } else {
-      setAdminNotice('Complaint status & reply update ho gaya.');
+      setAdminNotice('Complaint status and reply updated.');
       await loadComplaints();
     }
     setSavingId(null);
@@ -408,7 +408,7 @@ export default function TrustFooter() {
     setAdminNotice(null);
     const { error } = await supabase.from('customer_complaints').delete().eq('id', id);
     if (error) {
-      setAdminNotice('Delete fail hua: ' + error.message);
+      setAdminNotice('Delete failed: ' + error.message);
     } else {
       await loadComplaints();
     }
@@ -572,9 +572,9 @@ export default function TrustFooter() {
             ) : null}
 
             {loadingProofs ? (
-              <div className="text-sm text-zinc-400 py-6">Verified deals load ho rahe hain...</div>
+              <div className="text-sm text-zinc-400 py-6">Loading verified deals...</div>
             ) : proofs.length === 0 ? (
-              <div className="text-sm text-zinc-400 py-6 text-center">Abhi koi verified deal upload nahi hua hai.</div>
+              <div className="text-sm text-zinc-400 py-6 text-center">No verified deals uploaded yet.</div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {proofs.map((item) => (
@@ -681,7 +681,7 @@ export default function TrustFooter() {
                 <textarea
                   rows={3}
                   required
-                  placeholder="Poora issue detail mein likhein..."
+                  placeholder="Describe the issue in detail..."
                   value={cMessage}
                   onChange={(e) => setCMessage(e.target.value)}
                   className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-sm sm:col-span-2"
@@ -714,7 +714,7 @@ export default function TrustFooter() {
                 {loadingComplaints ? (
                   <div className="text-xs text-zinc-400">Loading...</div>
                 ) : complaints.filter((c) => c.user_id === userId).length === 0 ? (
-                  <div className="text-xs text-zinc-500">Aapne abhi koi complaint submit nahi ki hai.</div>
+                  <div className="text-xs text-zinc-500">You have not submitted any complaints yet.</div>
                 ) : (
                   complaints
                     .filter((c) => c.user_id === userId)
@@ -747,7 +747,7 @@ export default function TrustFooter() {
               </div>
             ) : (
               <div className="text-xs text-zinc-400">
-                Tip: Login karke complaint submit karne par aap yahan uska live status aur Admin reply track kar sakte hain.
+                Tip: Sign in before submitting a complaint to track its live status and Admin reply here.
               </div>
             )}
           </div>
@@ -761,7 +761,7 @@ export default function TrustFooter() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
               <div>
                 <h2 className="text-lg font-bold text-red-400">Admin Panel — Customer Complaints</h2>
-                <p className="text-xs text-zinc-400">Sabhi users ki complaints manage karein, status badlein aur reply bhejein</p>
+                <p className="text-xs text-zinc-400">Manage all user complaints, update status, and send replies</p>
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -834,9 +834,9 @@ export default function TrustFooter() {
 
             {/* Complaints List */}
             {loadingComplaints ? (
-              <div className="text-sm text-zinc-400 py-6">Complaints load ho rahi hain...</div>
+              <div className="text-sm text-zinc-400 py-6">Loading complaints...</div>
             ) : filteredAdminComplaints.length === 0 ? (
-              <div className="text-sm text-zinc-400 py-8 text-center">Is filter mein koi complaint nahi hai.</div>
+              <div className="text-sm text-zinc-400 py-8 text-center">No complaints match this filter.</div>
             ) : (
               <div className="space-y-4">
                 {filteredAdminComplaints.map((c) => {
@@ -921,7 +921,7 @@ export default function TrustFooter() {
                         </select>
                         <input
                           type="text"
-                          placeholder="Admin reply likhein (user ko dikhega)..."
+                          placeholder="Write an Admin reply (visible to the user)..."
                           value={replyDrafts[c.id] ?? ''}
                           onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
                           className="sm:col-span-6 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-white"
