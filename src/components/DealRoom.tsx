@@ -981,21 +981,21 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
       </div>
       {selectedProfileTarget && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setSelectedProfileTarget(null)}
         >
           <div
-            className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl bg-zinc-950 border border-zinc-800 p-4 sm:p-6 relative"
+            className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl bg-zinc-950 border border-zinc-800 p-4 sm:p-6 relative shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 mb-4 border-b border-zinc-800">
               <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
-                User Profile & Listings
+                User Profile & Listed IDs
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedProfileTarget(null)}
-                className="px-3 py-1 rounded-lg text-xs font-bold bg-zinc-900 border border-zinc-700 text-zinc-200 hover:text-white"
+                className="px-3 py-1 rounded-lg text-xs font-bold bg-zinc-900 border border-zinc-700 text-zinc-200 hover:text-white cursor-pointer"
               >
                 Close
               </button>
@@ -1003,7 +1003,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
             <UserProfile
               profileId={selectedProfileTarget.profileId}
               username={selectedProfileTarget.username}
-              isOwnProfile={Boolean(selectedProfileTarget.profileId && selectedProfileTarget.profileId === currentUser.id)}
+              isOwnProfile={false}
             />
           </div>
         </div>
