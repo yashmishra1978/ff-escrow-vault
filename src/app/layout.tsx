@@ -16,7 +16,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="bg-[#070709] text-zinc-100 antialiased selection:bg-amber-400 selection:text-zinc-950 min-h-screen flex flex-col">
+      <body className="vault-grid-bg bg-[#070709] text-zinc-100 antialiased selection:bg-amber-400 selection:text-zinc-950 min-h-screen flex flex-col">
         <div className="flex-1 flex flex-col">{children}</div>
         <ProfileMenu />
         <TrustFooter /></body>
