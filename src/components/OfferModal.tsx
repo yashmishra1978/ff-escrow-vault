@@ -208,10 +208,7 @@ export default function OfferModal({
               <span className="text-zinc-200">Total Escrow Payable</span>
               <span className="text-emerald-400">{'\u20B9'}{buyerTotal.toLocaleString('en-IN')}</span>
             </div>
-            <div className="text-[11px] text-zinc-500 pt-1">
-              Seller receives {'\u20B9'}{sellerPayout.toLocaleString('en-IN')} net after 6% seller service fee.
             </div>
-          </div>
 
           <label className="flex items-start gap-2 cursor-pointer text-[11px] text-zinc-300 leading-relaxed">
             <input
