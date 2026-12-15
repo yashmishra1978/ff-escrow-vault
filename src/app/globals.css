@@ -25,28 +25,11 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
-
-
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-track {
-  background: #09090b;
-}
-::-webkit-scrollbar-thumb {
-  background: #27272a;
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #f59e0b;
-}
-
-/* Premium Bright Free Fire Sakura Backdrop */
+/* Global Bright Golden Cyber-Vault Vibe */
 .vault-grid-bg {
   position: relative;
   isolation: isolate;
-  background-color: #070709;
+  background-color: #0b0905;
 }
 
 .vault-grid-bg::before {
@@ -57,9 +40,9 @@ body {
   pointer-events: none;
   background-image: url('/ff-bg.jpg');
   background-size: cover;
-  background-position: center top;
+  background-position: center center;
   background-repeat: no-repeat;
-  filter: brightness(1.12) contrast(1.08) saturate(1.22);
+  filter: brightness(1.18) contrast(1.08) saturate(1.32);
 }
 
 .vault-grid-bg::after {
@@ -69,6 +52,32 @@ body {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(circle at 50% 12%, rgba(251, 191, 36, 0.16), transparent 55%),
-    linear-gradient(180deg, rgba(7, 7, 9, 0.24) 0%, rgba(7, 7, 9, 0.36) 55%, rgba(7, 7, 9, 0.62) 100%);
+    radial-gradient(circle at 50% 8%, rgba(251, 191, 36, 0.24), transparent 58%),
+    radial-gradient(circle at 85% 80%, rgba(245, 158, 11, 0.16), transparent 50%),
+    linear-gradient(180deg, rgba(12, 9, 4, 0.18) 0%, rgba(12, 9, 4, 0.32) 55%, rgba(10, 8, 4, 0.56) 100%);
+}
+
+/* Warm Golden Glass Polish for Header, Footer & Cards */
+.vault-grid-bg header {
+  border-bottom-color: rgba(251, 191, 36, 0.3) !important;
+  box-shadow: 0 4px 28px rgba(245, 158, 11, 0.14);
+}
+
+.vault-grid-bg footer {
+  border-top-color: rgba(251, 191, 36, 0.28) !important;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0c0905;
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #facc15, #d97706);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #fde047;
 }
