@@ -94,7 +94,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
             const { data: byMainProfile } = await supabase
               .from('profiles')
               .select('id')
-              .ilike('username', cleanName)
+              .or(`username.ilike.${cleanName},username.ilike.@${cleanName}`)
               .limit(1)
               .maybeSingle();
             if (byMainProfile?.id) {
