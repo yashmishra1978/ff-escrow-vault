@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { supabase } from '../lib/supabase';
 import UserProfile from './UserProfile';
+import OfferModal from './OfferModal';
+import { supabase } from '@/lib/supabase';
 
 export default function ProfileMenu() {
   const [userId, setUserId] = useState<string | null>(null);
@@ -11,6 +12,8 @@ export default function ProfileMenu() {
   const [selectedProfileId, setSelectedProfileId] = useState<string | undefined>(undefined);
   const [selectedUsername, setSelectedUsername] = useState<string | undefined>(undefined);
   const [isOwn, setIsOwn] = useState(false);
+  const [offerTarget, setOfferTarget] = useState<{ listing: any; mode: 'buy' | 'offer' } | null>(null);
+  const [currentUserProfile, setCurrentUserProfile] = useState<any>(null);
 
   useEffect(() => {
     let active = true;
@@ -87,6 +90,7 @@ export default function ProfileMenu() {
   if (!open) return null;
 
   return (
+    <>
     <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 overflow-y-auto">
       <div className="bg-zinc-950 text-white border border-zinc-800 rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-4 relative">
         <div className="flex items-center justify-between mb-3 border-b border-zinc-800 pb-2">
@@ -103,10 +107,27 @@ export default function ProfileMenu() {
           profileId={selectedProfileId}
           username={selectedUsername}
           isOwnProfile={isOwn}
-          currentUserId={null}
-          onSelectListingOffer={undefined}
+          currentUserId={currentUserProfile?.id || userId || null}
+          onSelectListingOffer={(item, mode) => {
+            setOpen(false);
+            setOfferTarget({ listing: item, mode });
+          }}
         />
       </div>
     </div>
+      {offerTarget && (
+        <OfferModal
+          listing={offerTarget.listing}
+          buyerProfile={currentUserProfile || { id: userId || '', username: 'Buyer' }}
+          initialMode={offerTarget.mode}
+          onClose={() => setOfferTarget(null)}
+          onDealCreated={() => {
+            setOfferTarget(null);
+            window.location.reload();
+          }}
+          onOpenTerms={() => setOfferTarget(null)}
+        />
+      )}
+    </>
   );
 }
