@@ -636,11 +636,27 @@ const supabase = createClient();
                             <span className="absolute top-3 left-3 bg-black/80 backdrop-blur-sm text-amber-400 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-amber-400/20">
                               Lv. {item.account_level} • PROFILE
                             </span>
-                            {profileIsVideo && (
-                              <span className="absolute top-3 right-3 bg-amber-400 text-zinc-950 text-[10px] font-extrabold px-2 py-0.5 rounded-md flex items-center gap-1">
-                                <Play className="w-3 h-3 fill-current" /> VIDEO
-                              </span>
-                            )}
+                            <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
+                              {profileIsVideo && (
+                                <span className="bg-amber-400 text-zinc-950 text-[10px] font-extrabold px-2 py-0.5 rounded-md flex items-center gap-1">
+                                  <Play className="w-3 h-3 fill-current" /> VIDEO
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                title="Share ID Link"
+                                onClick={(e) => handleShareListing(item, e)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-black/80 hover:bg-amber-500/25 text-amber-300 border border-amber-400/35 backdrop-blur-md shadow-lg transition cursor-pointer"
+                              >
+                                {copiedListingId === item.id ? (
+                                  <>
+                                    <Check className="w-3.5 h-3.5 text-emerald-400" /> Copied
+                                  </>
+                                ) : (
+                                  <Share2 className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            </div>
                             {item.images.length > 0 && (
                               <button
                                 onClick={() => openListingGallery(item)}
@@ -704,18 +720,6 @@ const supabase = createClient();
                                 className="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.22)]"
                               >
                                 <ShoppingBag className="w-3.5 h-3.5" /> Buy Now
-                              </button>
-                              <button
-                                type="button"
-                                title="Share ID Link"
-                                onClick={(e) => handleShareListing(item, e)}
-                                className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold bg-zinc-800/90 hover:bg-amber-500/20 text-amber-300 border border-amber-400/25 transition cursor-pointer"
-                              >
-                                {copiedListingId === item.id ? (
-                                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                ) : (
-                                  <Share2 className="w-3.5 h-3.5" />
-                                )}
                               </button>
                               <button
                                 onClick={() => triggerBuyOrOffer(item, 'offer')}
