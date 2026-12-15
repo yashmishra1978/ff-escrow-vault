@@ -1,4 +1,5 @@
 'use client';
+import { calculateEscrowAmounts } from '@/lib/escrowFee';
 
 import { useState } from 'react';
 import { X, Shield, AlertTriangle, Loader2, ShoppingBag } from 'lucide-react';
@@ -32,10 +33,7 @@ export default function OfferModal({
 
   const numericOffer = isBuyNow ? listing.price : Number(offerAmount) || 0;
   const isBelowMin = !isBuyNow && numericOffer < minOffer;
-  const buyerFee = Math.round(numericOffer * 0.06);
-  const buyerTotal = Math.round(numericOffer * 1.06);
-  const sellerPayout = Math.round(numericOffer * 0.94);
-  const adminCommission = buyerTotal - sellerPayout;
+  const { buyerFee, buyerTotal, sellerPayout, adminCommission } = calculateEscrowAmounts(numericOffer);
 
   const handleSubmitDeal = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -203,7 +201,7 @@ export default function OfferModal({
               <span className="text-white font-medium">{'\u20B9'}{numericOffer.toLocaleString('en-IN')}</span>
             </div>
             <div className="flex justify-between text-zinc-400">
-              <span>Buyer Escrow Protection Fee (6%)</span>
+              <span>Buyer Escrow Protection Fee </span>
               <span className="text-amber-400">+{'\u20B9'}{buyerFee.toLocaleString('en-IN')}</span>
             </div>
             <div className="border-t border-zinc-800 pt-2 flex justify-between text-sm font-bold">

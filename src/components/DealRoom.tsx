@@ -1,4 +1,5 @@
 'use client';
+import { calculateEscrowAmounts } from '@/lib/escrowFee';
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import imageCompression from 'browser-image-compression';
@@ -230,8 +231,8 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
       return;
     }
 
-    const buyerTotal = Math.round(amt * 1.06);
-    const sellerPayout = Math.round(amt * 0.94);
+    const buyerTotal = calculateEscrowAmounts(amt ).buyerTotal;
+    const sellerPayout = calculateEscrowAmounts(amt ).sellerPayout;
     const adminCommission = buyerTotal - sellerPayout;
 
     setBusy(true);
