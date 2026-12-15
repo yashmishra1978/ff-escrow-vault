@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" fill="none">
+  <defs>
+    <radialGradient id="bgGlow1" cx="50%" cy="22%" r="65%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.34"/>
+      <stop offset="45%" stop-color="#b45309" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#070709" stop-opacity="0.96"/>
+    </radialGradient>
+    <radialGradient id="bgGlow2" cx="85%" cy="75%" r="50%">
+      <stop offset="0%" stop-color="#facc15" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#070709" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="emberRay" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="#070709"/>
+  <rect width="1920" height="1080" fill="url(#bgGlow1)"/>
+  <rect width="1920" height="1080" fill="url(#bgGlow2)"/>
+  <!-- Tactical Sniper Scope Rings -->
+  <circle cx="1520" cy="260" r="340" stroke="#facc15" stroke-opacity="0.14" stroke-width="2"/>
+  <circle cx="1520" cy="260" r="240" stroke="#facc15" stroke-opacity="0.18" stroke-width="1.5" stroke-dasharray="14 10"/>
+  <circle cx="1520" cy="260" r="120" stroke="#f59e0b" stroke-opacity="0.22" stroke-width="2"/>
+  <line x1="1520" y1="0" x2="1520" y2="640" stroke="#facc15" stroke-opacity="0.12" stroke-width="1.5"/>
+  <line x1="1140" y1="260" x2="1900" y2="260" stroke="#facc15" stroke-opacity="0.12" stroke-width="1.5"/>
+  <!-- Left Wing Arena Emblem -->
+  <polygon points="120,180 420,90 360,420 90,360" fill="url(#emberRay)" opacity="0.5"/>
+  <polygon points="1680,680 1920,540 1920,980 1540,920" fill="url(#emberRay)" opacity="0.45"/>
+  <!-- FF Booyah Flame Silhouette Centerpiece -->
+  <path d="M960 150C1045 255 1105 335 1105 445C1105 540 1040 615 960 615C880 615 815 540 815 445C815 390 842 340 882 295C878 345 908 378 944 378C924 305 942 225 960 150Z" fill="#facc15" fill-opacity="0.065"/>
+  <!-- Floating Golden Embers -->
+  <circle cx="310" cy="220" r="4" fill="#fde047" fill-opacity="0.55"/>
+  <circle cx="480" cy="540" r="3" fill="#f59e0b" fill-opacity="0.5"/>
+  <circle cx="720" cy="180" r="5" fill="#facc15" fill-opacity="0.4"/>
+  <circle cx="1220" cy="490" r="4" fill="#fde047" fill-opacity="0.5"/>
+  <circle cx="1390" cy="760" r="6" fill="#f59e0b" fill-opacity="0.35"/>
+  <circle cx="240" cy="820" r="5" fill="#facc15" fill-opacity="0.4"/>
+</svg>
