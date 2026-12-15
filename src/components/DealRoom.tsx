@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import imageCompression from 'browser-image-compression';
 import UserProfile from './UserProfile';
+import OfferModal from './OfferModal';
 import {
   ArrowLeft,
   ShieldCheck,
@@ -41,6 +42,8 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
   const [counterAmount, setCounterAmount] = useState('');
   const [showCounterBox, setShowCounterBox] = useState(false);
   const [selectedProfileTarget, setSelectedProfileTarget] = useState<{ profileId?: string; username?: string } | null>(null);
+  const [profileOfferTarget, setProfileOfferTarget] = useState<{ listing: any; mode: 'buy' | 'offer' } | null>(null);
+  const [currentUserProfile, setCurrentUserProfile] = useState<any>(null);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [utrNumber, setUtrNumber] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
@@ -1024,9 +1027,27 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
               profileId={selectedProfileTarget.profileId}
               username={selectedProfileTarget.username}
               isOwnProfile={false}
+              currentUserId={currentUserProfile?.id || deal?.buyer_id || null}
+              onSelectListingOffer={(item, mode) => {
+                setSelectedProfileTarget(null);
+                setProfileOfferTarget({ listing: item, mode });
+              }}
             />
           </div>
         </div>
+      )}
+      {profileOfferTarget && currentUserProfile && (
+        <OfferModal
+          listing={profileOfferTarget.listing}
+          buyerProfile={currentUserProfile}
+          initialMode={profileOfferTarget.mode}
+          onClose={() => setProfileOfferTarget(null)}
+          onDealCreated={() => {
+            setProfileOfferTarget(null);
+            void loadDealAndMessages();
+          }}
+          onOpenTerms={() => setProfileOfferTarget(null)}
+        />
       )}
     </div>
   );

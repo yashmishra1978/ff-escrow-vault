@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 
 interface UserProfileProps {
+  onSelectListingOffer?: (item: any, mode: 'buy' | 'offer') => void;
+  currentUserId?: string | null;
   profileId?: string;
   username?: string;
   isOwnProfile?: boolean;
@@ -36,7 +38,7 @@ interface ListingItem {
 
 const ADMIN_EMAIL = 'yashmishrabolte@gmail.com';
 
-export default function UserProfile({ profileId, username, isOwnProfile = false }: UserProfileProps) {
+export default function UserProfile({ profileId, username, isOwnProfile = false, onSelectListingOffer, currentUserId }: UserProfileProps) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -165,7 +167,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
         let allUploaded: ListingItem[] = [];
         const { data: bySeller, error: sellerErr } = await supabase
           .from('listings')
-          .select('id, title, price, status, created_at')
+          .select('*')
           .eq('seller_id', resolvedId)
           .order('created_at', { ascending: false });
 
@@ -174,7 +176,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
         } else {
           const { data: byUser } = await supabase
             .from('listings')
-            .select('id, title, price, status, created_at')
+            .select('*')
             .eq('user_id', resolvedId)
             .order('created_at', { ascending: false });
           allUploaded = (byUser as ListingItem[]) || (bySeller as ListingItem[]) || [];
