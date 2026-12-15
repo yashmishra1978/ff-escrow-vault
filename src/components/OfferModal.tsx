@@ -52,23 +52,60 @@ export default function OfferModal({
 
     setLoading(true);
     try {
-      const { data: deal, error: dealErr } = await supabase
-        .from('deals')
-        .insert({
-          listing_id: listing.id,
-          buyer_id: buyerProfile.id,
-          seller_id: listing.seller_id,
-          offer_amount: numericOffer,
-          buyer_total: buyerTotal,
-          seller_payout: sellerPayout,
-          admin_commission: adminCommission,
-          escrow_step: 1,
-          status: isBuyNow ? 'accepted' : 'pending_offer',
-        })
-        .select('id')
-        .single();
+      let deal: { id: string } | null = null;
 
-      if (dealErr) throw dealErr;
+      const { data: existingDeal } = await supabase
+        .from('deals')
+        .select('id, status')
+        .eq('listing_id', listing.id)
+        .eq('buyer_id', buyerProfile.id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (existingDeal?.id) {
+        if (existingDeal.status === 'accepted') {
+          onDealCreated(existingDeal.id);
+          return;
+        }
+
+        const { data: updatedDeal, error: updateErr } = await supabase
+          .from('deals')
+          .update({
+            offer_amount: numericOffer,
+            buyer_total: buyerTotal,
+            seller_payout: sellerPayout,
+            admin_commission: adminCommission,
+            status: isBuyNow ? 'accepted' : 'pending_offer',
+          })
+          .eq('id', existingDeal.id)
+          .select('id')
+          .single();
+
+        if (updateErr) throw updateErr;
+        deal = updatedDeal;
+      } else {
+        const { data: newDeal, error: dealErr } = await supabase
+          .from('deals')
+          .insert({
+            listing_id: listing.id,
+            buyer_id: buyerProfile.id,
+            seller_id: listing.seller_id,
+            offer_amount: numericOffer,
+            buyer_total: buyerTotal,
+            seller_payout: sellerPayout,
+            admin_commission: adminCommission,
+            escrow_step: 1,
+            status: isBuyNow ? 'accepted' : 'pending_offer',
+          })
+          .select('id')
+          .single();
+
+        if (dealErr) throw dealErr;
+        deal = newDeal;
+      }
+
+      if (!deal) throw new Error('Could not initiate escrow deal');
 
       await supabase.from('messages').insert({
         deal_id: deal.id,
