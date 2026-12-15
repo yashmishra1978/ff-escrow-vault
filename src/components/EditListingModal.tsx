@@ -90,10 +90,15 @@ export default function EditListingModal({ listing, onClose, onSaved }: EditList
         images: mergedImages,
       };
 
-      const { error: updateErr } = await supabase
+      const { data: updatedRows, error: updateErr } = await supabase
         .from('listings')
         .update(payload)
-        .eq('id', listing.id);
+        .eq('id', listing.id)
+        .select('id');
+
+      if (!updateErr && (!updatedRows || updatedRows.length === 0)) {
+        throw new Error('Permission denied (RLS): Supabase me update policy run karein.');
+      }
 
       if (updateErr) throw updateErr;
       onSaved();
@@ -105,7 +110,7 @@ export default function EditListingModal({ listing, onClose, onSaved }: EditList
   };
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
       <div className="w-full max-w-2xl bg-[#0e0e13] border border-amber-400/30 rounded-3xl p-6 shadow-2xl space-y-5 my-8">
         <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
           <div>
