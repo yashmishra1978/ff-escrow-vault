@@ -40,7 +40,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'uploaded' | 'sold' | 'bought' | 'details'>(
+  const [activeTab, setActiveTab] = useState<'uploaded' | 'sold' | 'purchased' | 'details'>(
     isOwnProfile ? 'details' : 'uploaded'
   );
 
@@ -90,6 +90,16 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
 
           if (byUser?.id) {
             resolvedId = byUser.id;
+          } else {
+            const { data: byMainProfile } = await supabase
+              .from('profiles')
+              .select('id')
+              .ilike('username', cleanName)
+              .limit(1)
+              .maybeSingle();
+            if (byMainProfile?.id) {
+              resolvedId = byMainProfile.id;
+            }
           }
         }
 
@@ -317,7 +327,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
           <div className="text-2xl font-bold text-emerald-400 mt-1">{soldIds.length}</div>
         </div>
         <div className="p-3 rounded-xl bg-zinc-900 border border-zinc-800">
-          <div className="text-xs text-zinc-400">Bought IDs</div>
+          <div className="text-xs text-zinc-400">Purchased IDs</div>
           <div className="text-2xl font-bold text-sky-400 mt-1">{boughtIds.length}</div>
         </div>
       </div>
@@ -335,7 +345,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
               User Details (Optional)
             </button>
           ) : null}
-          {(['uploaded', 'sold', 'bought'] as const).map((tab) => (
+          {(['uploaded', 'sold', 'purchased'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
