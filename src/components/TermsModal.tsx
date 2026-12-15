@@ -37,7 +37,7 @@ export default function TermsModal({ onClose }: TermsModalProps) {
             <ShieldCheck className="w-4 h-4" /> 1. Platform Role & Escrow Scope
           </h3>
           <p>
-            FF Escrow Vault acts strictly as a structured middleman facilitator connecting Free Fire account sellers and buyers. Every listing undergoes manual visual review before publication, and deals follow a documented 2-Step Binding Escrow workflow inside the official Deal Room.
+            <span className="inline-flex items-center gap-2.5 align-middle"><span className="text-xl sm:text-2xl font-black tracking-wider bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-500 bg-clip-text text-transparent drop-shadow-[0_0_12px_rgba(251,191,36,0.35)]">YASHMISHRA</span><span className="h-4 w-px bg-zinc-700 hidden sm:inline-block" /><span className="text-[10px] sm:text-xs font-bold tracking-[0.14em] text-amber-300 bg-amber-400/10 border border-amber-400/25 px-2 py-0.5 rounded-md uppercase">FF Escrow Vault</span></span> acts strictly as a structured middleman facilitator connecting Free Fire account sellers and buyers. Every listing undergoes manual visual review before publication, and deals follow a documented 2-Step Binding Escrow workflow inside the official Deal Room.
           </p>
         </div>
 
