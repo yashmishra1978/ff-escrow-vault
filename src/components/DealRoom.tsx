@@ -1008,7 +1008,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
           onClick={() => setSelectedProfileTarget(null)}
         >
           <div
-            className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl bg-zinc-950 border border-zinc-800 p-4 sm:p-6 relative shadow-2xl"
+            className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-zinc-950 border border-zinc-800 p-4 sm:p-6 relative shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 mb-4 border-b border-zinc-800">

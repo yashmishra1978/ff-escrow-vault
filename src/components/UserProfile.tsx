@@ -42,7 +42,8 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
+  const [galleryItem, setGalleryItem] = useState<any | null>(null);
+  const [galleryIdx, setGalleryIdx] = useState(0);
   const [activeTab, setActiveTab] = useState<'uploaded' | 'sold' | 'purchased' | 'details'>(
     isOwnProfile ? 'details' : 'uploaded'
   );
@@ -487,82 +488,175 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {activeList.map((item: any) => {
-              const isSelected = selectedListingId === item.id;
               const ownerId = item.seller_id || item.user_id || item.owner_id;
               const isOwnItem = Boolean(currentUserId && ownerId && currentUserId === ownerId);
               const priceVal = Number(item.price || 0);
               const minOffer = Math.ceil(priceVal * 0.7);
-              const coverImg = Array.isArray(item.images) && item.images.length > 0 ? item.images[0] : '';
+              const images: string[] = Array.isArray(item.images) ? item.images : [];
+              const coverMedia = images[0] || '';
+              const isVideo = /\.(mp4|webm|mov)(\?|$)/i.test(coverMedia);
+              const loginBadge = typeof item.description === 'string' && item.description.includes('|')
+                ? item.description.split('|')[0].trim()
+                : (item.login_type || '');
+              const handleLabel = pub.username ? '@' + pub.username.replace(/^@/, '') : '';
+
               return (
                 <div
                   key={item.id}
-                  onClick={() => setSelectedListingId(isSelected ? null : item.id)}
-                  className="p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800 hover:border-amber-400/50 transition cursor-pointer space-y-3"
+                  className="rounded-2xl bg-zinc-900/95 border border-zinc-800 overflow-hidden flex flex-col justify-between shadow-lg hover:border-zinc-700 transition"
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      {coverImg ? (
-                        <img
-                          src={coverImg}
-                          alt={item.title || 'FF Account'}
-                          className="w-16 h-16 rounded-xl object-cover border border-zinc-800 shrink-0"
+                  <div
+                    onClick={() => {
+                      if (images.length > 0) {
+                        setGalleryItem(item);
+                        setGalleryIdx(0);
+                      }
+                    }}
+                    className="relative h-44 bg-zinc-950 overflow-hidden cursor-pointer group"
+                  >
+                    {coverMedia ? (
+                      isVideo ? (
+                        <video
+                          src={coverMedia}
+                          muted
+                          playsInline
+                          className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                         />
-                      ) : null}
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
-                          {item.ff_uid ? <span>UID: <strong className="text-zinc-200">{item.ff_uid}</strong></span> : null}
-                          {item.account_level ? <span>? Lv. {item.account_level}</span> : null}
-                          <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 capitalize">
-                            {item.status || activeTab}
-                          </span>
-                        </div>
-                        <div className="font-bold text-sm text-white">{item.title || 'FF Account'}</div>
-                        {priceVal > 0 ? (
-                          <div className="text-xs text-zinc-400">
-                            Price: <strong className="text-emerald-400 text-sm">?{priceVal.toLocaleString('en-IN')}</strong>
-                            {!isOwnItem ? <span className="ml-2 text-zinc-500">? Min Offer: ?{minOffer.toLocaleString('en-IN')}</span> : null}
-                          </div>
-                        ) : null}
+                      ) : (
+                        <img
+                          src={coverMedia}
+                          alt={item.title || 'FF Account'}
+                          className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                        />
+                      )
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xs text-zinc-500">
+                        No Preview Media
                       </div>
-                    </div>
+                    )}
 
-                    {onSelectListingOffer && !isOwnItem && priceVal > 0 ? (
-                      <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={() => onSelectListingOffer(item, 'buy')}
-                          className="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs py-2 px-3 rounded-xl transition cursor-pointer"
-                        >
-                          Buy Now
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onSelectListingOffer(item, 'offer')}
-                          className="bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold text-xs py-2 px-3 rounded-xl transition cursor-pointer"
-                        >
-                          Make Offer
-                        </button>
-                      </div>
+                    {item.account_level ? (
+                      <span className="absolute top-3 left-3 bg-black/80 backdrop-blur-sm text-amber-400 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-amber-400/20">
+                        Lv. {item.account_level} • PROFILE
+                      </span>
+                    ) : null}
+
+                    {images.length > 0 ? (
+                      <span className="absolute bottom-3 right-3 bg-black/80 backdrop-blur-sm text-emerald-400 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-emerald-400/30">
+                        Profile + Collection ({images.length})
+                      </span>
                     ) : null}
                   </div>
 
-                  {isSelected && (
-                    <div className="pt-2.5 border-t border-zinc-800 text-xs text-zinc-300 flex flex-wrap items-center justify-between gap-2">
-                      <span>Listing ID: <strong className="text-amber-400">{item.id}</strong></span>
-                      {item.ff_uid ? <span>FF UID: <strong className="text-white">{item.ff_uid}</strong></span> : null}
-                      {item.created_at ? (
-                        <span className="text-zinc-400">
-                          {new Date(item.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-                        </span>
+                  <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                        <span>UID: {item.ff_uid || item.id?.slice(0, 9)}</span>
+                        <span>{handleLabel}</span>
+                      </div>
+
+                      <h4 className="font-extrabold text-sm text-white uppercase leading-snug line-clamp-2">
+                        {item.title || 'FF Account'}
+                      </h4>
+
+                      {loginBadge ? (
+                        <div>
+                          <span className="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-amber-400/10 text-amber-300 border border-amber-400/25">
+                            {loginBadge.toLowerCase().startsWith('login:') ? loginBadge : 'Login: ' + loginBadge}
+                          </span>
+                        </div>
                       ) : null}
                     </div>
-                  )}
+
+                    <div className="pt-2 border-t border-zinc-800/90 space-y-3">
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-lg font-black text-emerald-400">
+                          ₹{priceVal.toLocaleString('en-IN')}
+                        </span>
+                        <span className="text-[11px] text-zinc-500">
+                          Min Offer ₹{minOffer.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+
+                      {onSelectListingOffer && !isOwnItem && priceVal > 0 && (item.status || '').toLowerCase() === 'approved' ? (
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onSelectListingOffer(item, 'buy')}
+                            className="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs py-2.5 px-3 rounded-xl transition cursor-pointer shadow-[0_0_15px_rgba(16,185,129,0.2)]"
+                          >
+                            Buy Now
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onSelectListingOffer(item, 'offer')}
+                            className="bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold text-xs py-2.5 px-3 rounded-xl transition cursor-pointer"
+                          >
+                            Make Offer
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="text-[11px] text-zinc-400 capitalize bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-center">
+                          Status: {item.status || activeTab}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               );
             })}
           </div>
         )}
       </div>
+      {galleryItem && Array.isArray(galleryItem.images) && galleryItem.images.length > 0 && (
+        <div
+          className="fixed inset-0 z-[1050] bg-black/90 flex items-center justify-center p-4"
+          onClick={() => setGalleryItem(null)}
+        >
+          <div
+            className="max-w-3xl w-full bg-zinc-950 border border-zinc-800 rounded-2xl p-4 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-bold text-white">
+                {galleryItem.title} ({galleryIdx + 1}/{galleryItem.images.length})
+              </div>
+              <button
+                type="button"
+                onClick={() => setGalleryItem(null)}
+                className="px-3 py-1 rounded-lg text-xs font-bold bg-zinc-900 border border-zinc-700 text-zinc-200 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <div className="relative bg-black rounded-xl overflow-hidden flex items-center justify-center max-h-[65vh]">
+              {/\.(mp4|webm|mov)(\?|$)/i.test(galleryItem.images[galleryIdx]) ? (
+                <video src={galleryItem.images[galleryIdx]} controls autoPlay className="max-h-[65vh] w-auto" />
+              ) : (
+                <img src={galleryItem.images[galleryIdx]} alt="Account media" className="max-h-[65vh] w-auto object-contain" />
+              )}
+            </div>
+            {galleryItem.images.length > 1 && (
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setGalleryIdx((prev) => (prev - 1 + galleryItem.images.length) % galleryItem.images.length)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-900 border border-zinc-700 text-white cursor-pointer"
+                >
+                  Prev
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGalleryIdx((prev) => (prev + 1) % galleryItem.images.length)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-900 border border-zinc-700 text-white cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
