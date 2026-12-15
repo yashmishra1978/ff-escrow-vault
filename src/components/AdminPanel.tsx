@@ -134,7 +134,39 @@ export default function AdminPanel({
     }
   };
 
+  const handleReliveListing = async (id: string) => {
+    setBusyId(id);
+    try {
+      await supabase
+        .from('listings')
+        .update({ status: 'approved', rejection_reason: null })
+        .eq('id', id);
+      await loadAdminData();
+      onRefreshAll();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleDeleteListing = async (id: string) => {
+    const target = listings.find((item) => item.id === id);
+    if (target && target.status !== 'rejected') {
+      if (!confirm('Move this ID to Archived/Removed? (You can make it Live again anytime)')) return;
+      setBusyId(id);
+      try {
+        await supabase
+          .from('listings')
+          .update({ status: 'rejected', rejection_reason: 'Archived by Admin' })
+          .eq('id', id);
+        await loadAdminData();
+        onRefreshAll();
+      } finally {
+        setBusyId(null);
+      }
+      return;
+    }
+
+    if (!confirm('Permanently delete this archived ID from database?')) return;
     setBusyId(id);
     try {
       await supabase.from('listings').delete().eq('id', id);
@@ -372,6 +404,17 @@ export default function AdminPanel({
                   (UID: {l.ff_uid} • {'\u20B9'}{l.price.toLocaleString('en-IN')} • {l.status.toUpperCase()})
                 </span>
               </div>
+              {l.status !== 'approved' && (
+                <button
+                  type="button"
+                  disabled={busyId === l.id}
+                  onClick={() => handleReliveListing(l.id)}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/35 disabled:opacity-50 transition cursor-pointer"
+                  title="Make Listing Live Again"
+                >
+                  Make Live
+                </button>
+              )}
               <button
                 disabled={busyId === l.id}
                 onClick={() => handleDeleteListing(l.id)}
