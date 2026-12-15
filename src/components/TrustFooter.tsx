@@ -427,6 +427,21 @@ export default function TrustFooter() {
 
   return (
     <>
+      {isAdmin ? (
+        <button
+          type="button"
+          onClick={() => setModal('admin_complaints')}
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-red-600 text-white text-xs sm:text-sm font-bold shadow-lg shadow-red-900/40 hover:bg-red-500 transition cursor-pointer border border-red-400/50"
+        >
+          <span>Admin Complaints</span>
+          {pendingCount > 0 ? (
+            <span className="px-2 py-0.5 rounded-full bg-white text-red-600 text-xs font-extrabold">
+              {pendingCount}
+            </span>
+          ) : null}
+        </button>
+      ) : null}
+
       <footer className="mt-12 border-t border-zinc-800/80 bg-zinc-950/90 text-zinc-300">
         <div className="max-w-6xl mx-auto px-4 py-8 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="text-center md:text-left">
