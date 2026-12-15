@@ -873,6 +873,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
                 >
                   <span className="text-[10px] uppercase text-zinc-500 mb-0.5 px-1">
                     {m.sender_id === deal.seller_id ? 'seller' : m.sender_role} • Offer Card
+                    {m.created_at ? ` • ${new Date(m.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}` : ''}
                   </span>
                   <div className="max-w-[85%] sm:max-w-[65%] bg-zinc-950 border border-amber-400/40 rounded-2xl p-3.5 space-y-1.5">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-amber-400">
@@ -908,6 +909,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
               >
                 <span className="text-[10px] uppercase text-zinc-500 mb-0.5 px-1">
                   {m.sender_id === deal.seller_id ? 'seller' : m.sender_role}
+                  {m.created_at ? ` • ${new Date(m.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}` : ''}
                 </span>
                 <div
                   className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed ${
