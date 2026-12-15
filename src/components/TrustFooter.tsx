@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 
 const ADMIN_EMAIL = 'yashmishrabolte@gmail.com';
@@ -11,6 +11,16 @@ const SOCIAL_HANDLES = [
   { label: 'Discord', href: 'https://discord.com/', color: 'hover:text-indigo-400 hover:border-indigo-400/40' },
   { label: 'YouTube', href: 'https://youtube.com/', color: 'hover:text-red-400 hover:border-red-400/40' },
 ];
+
+const COMPLAINT_CATEGORIES = [
+  'Scam / Fraud',
+  'Payment Issue',
+  'ID Recovery / Login',
+  'Wrong Account Details',
+  'Other',
+];
+
+const STATUS_OPTIONS = ['Pending', 'In Review', 'Resolved', 'Rejected'] as const;
 
 interface DealProof {
   id: string;
@@ -23,21 +33,46 @@ interface DealProof {
 
 interface Complaint {
   id: string;
+  user_id: string | null;
+  user_email: string | null;
+  category: string | null;
   subject: string;
   deal_ref: string | null;
   contact: string;
   message: string;
+  evidence_url: string | null;
   status: string;
-  user_email: string | null;
+  admin_reply: string | null;
   created_at: string;
 }
 
+function getWhatsAppLink(contact: string): string | null {
+  const digits = contact.replace(/\D/g, '');
+  if (digits.length === 10) return `https://wa.me/91${digits}`;
+  if (digits.length >= 11 && digits.length <= 15) return `https://wa.me/${digits}`;
+  return null;
+}
+
+function getStatusBadgeClass(status: string): string {
+  switch (status) {
+    case 'Resolved':
+      return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+    case 'In Review':
+      return 'bg-sky-500/20 text-sky-300 border-sky-500/30';
+    case 'Rejected':
+      return 'bg-red-500/20 text-red-300 border-red-500/30';
+    default:
+      return 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+  }
+}
+
 export default function TrustFooter() {
-  const [modal, setModal] = useState<'proofs' | 'complaint' | null>(null);
+  const [modal, setModal] = useState<'proofs' | 'complaint' | 'admin_complaints' | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const isAdmin = (userEmail || '').toLowerCase() === ADMIN_EMAIL;
 
+  // Proofs state
   const [proofs, setProofs] = useState<DealProof[]>([]);
   const [loadingProofs, setLoadingProofs] = useState(false);
   const [pTitle, setPTitle] = useState('');
@@ -47,13 +82,27 @@ export default function TrustFooter() {
   const [uploading, setUploading] = useState(false);
   const [proofNotice, setProofNotice] = useState<string | null>(null);
 
+  // Complaints state
   const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [loadingComplaints, setLoadingComplaints] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [cCategory, setCCategory] = useState(COMPLAINT_CATEGORIES[0]);
   const [cSubject, setCSubject] = useState('');
   const [cDealRef, setCDealRef] = useState('');
   const [cContact, setCContact] = useState('');
   const [cMessage, setCMessage] = useState('');
+  const [cEvidenceUrl, setCEvidenceUrl] = useState('');
+  const [uploadingEvidence, setUploadingEvidence] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [compNotice, setCompNotice] = useState<string | null>(null);
+
+  // Admin panel complaints controls
+  const [adminFilter, setAdminFilter] = useState<string>('All');
+  const [adminSearch, setAdminSearch] = useState('');
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [statusDrafts, setStatusDrafts] = useState<Record<string, string>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [adminNotice, setAdminNotice] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -67,41 +116,7 @@ export default function TrustFooter() {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  // Inject "Verified Deals" button into top navbar next to Terms & Rules
-  useEffect(() => {
-    const injectNavButton = () => {
-      if (document.getElementById('nav-verified-deals-btn')) return;
-      const candidates = Array.from(document.querySelectorAll('header button, header a, nav button, nav a'));
-      const anchor = candidates.find((el) => /terms\s*&\s*rules|my\s*deals/i.test((el.textContent || '').trim()));
-      if (!anchor || !anchor.parentElement) return;
-
-      const btn = document.createElement('button');
-      btn.id = 'nav-verified-deals-btn';
-      btn.type = 'button';
-      btn.className =
-        'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-xs sm:text-sm font-semibold hover:bg-emerald-500/25 transition cursor-pointer';
-      btn.innerHTML =
-        '<span style="width:7px;height:7px;border-radius:9999px;background:#34d399;box-shadow:0 0 8px #34d399;display:inline-block;"></span><span>Verified Deals</span>';
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setModal('proofs');
-      });
-
-      anchor.insertAdjacentElement('afterend', btn);
-    };
-
-    injectNavButton();
-    const observer = new MutationObserver(injectNavButton);
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => {
-      observer.disconnect();
-      const existing = document.getElementById('nav-verified-deals-btn');
-      if (existing) existing.remove();
-    };
-  }, []);
-
-  async function loadProofs() {
+  const loadProofs = useCallback(async () => {
     setLoadingProofs(true);
     const { data } = await supabase
       .from('deal_proofs')
@@ -109,21 +124,144 @@ export default function TrustFooter() {
       .order('created_at', { ascending: false });
     setProofs((data as DealProof[]) || []);
     setLoadingProofs(false);
-  }
+  }, []);
 
-  async function loadComplaints() {
-    if (!userId) return;
+  const loadComplaints = useCallback(async () => {
+    if (!userId) {
+      setComplaints([]);
+      return;
+    }
+    setLoadingComplaints(true);
     const { data } = await supabase
       .from('customer_complaints')
       .select('*')
       .order('created_at', { ascending: false });
-    setComplaints((data as Complaint[]) || []);
-  }
+    const rows = (data as Complaint[]) || [];
+    setComplaints(rows);
+    setPendingCount(rows.filter((r) => (r.status || 'Pending') === 'Pending').length);
+
+    const nextReplies: Record<string, string> = {};
+    const nextStatuses: Record<string, string> = {};
+    rows.forEach((r) => {
+      nextReplies[r.id] = r.admin_reply || '';
+      nextStatuses[r.id] = r.status || 'Pending';
+    });
+    setReplyDrafts(nextReplies);
+    setStatusDrafts(nextStatuses);
+    setLoadingComplaints(false);
+  }, [userId]);
+
+  // Keep admin pending count synced on login
+  useEffect(() => {
+    if (isAdmin && userId) {
+      loadComplaints();
+    }
+  }, [isAdmin, userId, loadComplaints]);
 
   useEffect(() => {
     if (modal === 'proofs') loadProofs();
-    if (modal === 'complaint') loadComplaints();
-  }, [modal, userId]);
+    if (modal === 'complaint' || modal === 'admin_complaints') loadComplaints();
+  }, [modal, loadProofs, loadComplaints]);
+
+  // Inject "Verified Deals" (for all) & "Complaints" Admin section button (Admin only)
+  useEffect(() => {
+    const injectButtons = () => {
+      const navCandidates = Array.from(document.querySelectorAll('header button, header a, nav button, nav a'));
+      const anchor = navCandidates.find((el) => /terms\s*&\s*rules/i.test((el.textContent || '').trim()));
+
+      if (anchor && anchor.parentElement) {
+        if (!document.getElementById('nav-verified-deals-btn')) {
+          const btn = document.createElement('button');
+          btn.id = 'nav-verified-deals-btn';
+          btn.type = 'button';
+          btn.className =
+            'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-xs sm:text-sm font-semibold hover:bg-emerald-500/25 transition cursor-pointer';
+          btn.innerHTML =
+            '<span style="width:7px;height:7px;border-radius:9999px;background:#34d399;box-shadow:0 0 8px #34d399;display:inline-block;"></span><span>Verified Deals</span>';
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setModal('proofs');
+          });
+          anchor.insertAdjacentElement('afterend', btn);
+        }
+
+        const existingAdminNav = document.getElementById('nav-admin-complaints-btn');
+        if (isAdmin) {
+          const badgeHtml =
+            pendingCount > 0
+              ? `<span style="padding:1px 6px;border-radius:9999px;background:#ef4444;color:#fff;font-size:11px;font-weight:700;">${pendingCount}</span>`
+              : '';
+          if (!existingAdminNav) {
+            const cBtn = document.createElement('button');
+            cBtn.id = 'nav-admin-complaints-btn';
+            cBtn.type = 'button';
+            cBtn.className =
+              'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-500/15 border border-red-400/40 text-red-300 text-xs sm:text-sm font-semibold hover:bg-red-500/25 transition cursor-pointer';
+            cBtn.innerHTML = `<span>Complaints</span>${badgeHtml}`;
+            cBtn.addEventListener('click', (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setModal('admin_complaints');
+            });
+            const verifiedBtn = document.getElementById('nav-verified-deals-btn');
+            (verifiedBtn || anchor).insertAdjacentElement('afterend', cBtn);
+          } else {
+            existingAdminNav.innerHTML = `<span>Complaints</span>${badgeHtml}`;
+          }
+        } else if (existingAdminNav) {
+          existingAdminNav.remove();
+        }
+      }
+
+      // Also inject a dedicated "Complaints" tab inside Admin Panel section when open
+      const existingPanelTab = document.getElementById('admin-panel-complaints-tab');
+      if (isAdmin) {
+        const allButtons = Array.from(document.querySelectorAll('main button, section button, div button'));
+        const adminTabAnchor = allButtons.find((el) => {
+          if (el.id === 'nav-admin-complaints-btn' || el.id === 'admin-panel-complaints-tab') return false;
+          const rect = el.getBoundingClientRect();
+          if (rect.top < 90 || rect.height === 0) return false;
+          return /pending\s*approvals|all\s*listings|active\s*deals|escrow\s*deals|pending\s*listings|review\s*queue/i.test(
+            (el.textContent || '').trim()
+          );
+        });
+
+        const labelText = pendingCount > 0 ? `Complaints (${pendingCount})` : 'Complaints';
+        if (adminTabAnchor && adminTabAnchor.parentElement) {
+          if (!existingPanelTab) {
+            const tabBtn = document.createElement('button');
+            tabBtn.id = 'admin-panel-complaints-tab';
+            tabBtn.type = 'button';
+            tabBtn.className =
+              'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-500/15 border border-red-400/40 text-red-300 text-xs sm:text-sm font-semibold hover:bg-red-500/25 transition cursor-pointer';
+            tabBtn.textContent = labelText;
+            tabBtn.addEventListener('click', (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setModal('admin_complaints');
+            });
+            adminTabAnchor.parentElement.appendChild(tabBtn);
+          } else {
+            existingPanelTab.textContent = labelText;
+          }
+        }
+      } else if (existingPanelTab) {
+        existingPanelTab.remove();
+      }
+    };
+
+    let observer: MutationObserver | null = null;
+    const timer = window.setTimeout(() => {
+      injectButtons();
+      observer = new MutationObserver(injectButtons);
+      observer.observe(document.body, { childList: true, subtree: true });
+    }, 350);
+    return () => {
+      window.clearTimeout(timer);
+      if (observer) observer.disconnect();
+    };
+  }, [isAdmin, pendingCount]);
 
   async function handleProofUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -175,6 +313,26 @@ export default function TrustFooter() {
     await loadProofs();
   }
 
+  async function handleEvidenceUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingEvidence(true);
+    setCompNotice(null);
+    try {
+      const ext = file.name.split('.').pop() || 'png';
+      const path = `complaints/proof-${Date.now()}.${ext}`;
+      const { error } = await supabase.storage.from('avatars').upload(path, file, { upsert: true });
+      if (error) throw error;
+      const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+      setCEvidenceUrl(data.publicUrl);
+      setCompNotice('Screenshot attach ho gaya. Ab Submit Complaint par click karein.');
+    } catch {
+      setCompNotice('Screenshot upload fail hua (optional hai, aap bina screenshot bhi submit kar sakte hain).');
+    } finally {
+      setUploadingEvidence(false);
+    }
+  }
+
   async function handleComplaintSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!cSubject.trim() || !cContact.trim() || !cMessage.trim()) return;
@@ -183,10 +341,12 @@ export default function TrustFooter() {
     const { error } = await supabase.from('customer_complaints').insert({
       user_id: userId,
       user_email: userEmail,
+      category: cCategory,
       subject: cSubject.trim(),
       deal_ref: cDealRef.trim() || null,
       contact: cContact.trim(),
       message: cMessage.trim(),
+      evidence_url: cEvidenceUrl || null,
       status: 'Pending',
     });
     if (error) {
@@ -196,17 +356,64 @@ export default function TrustFooter() {
       setCDealRef('');
       setCContact('');
       setCMessage('');
-      setCompNotice('Aapki complaint submit ho gayi hai. Admin jaldi contact karenge.');
+      setCEvidenceUrl('');
+      setCompNotice('Aapki complaint submit ho gayi hai. Admin jaldi review karke reply karenge.');
       await loadComplaints();
     }
     setSubmitting(false);
   }
 
-  async function handleToggleStatus(id: string, current: string) {
-    const next = current === 'Resolved' ? 'Pending' : 'Resolved';
-    await supabase.from('customer_complaints').update({ status: next }).eq('id', id);
-    await loadComplaints();
+  async function handleAdminSaveComplaint(id: string) {
+    setSavingId(id);
+    setAdminNotice(null);
+    const nextStatus = statusDrafts[id] || 'Pending';
+    const nextReply = (replyDrafts[id] || '').trim();
+    const { error } = await supabase
+      .from('customer_complaints')
+      .update({
+        status: nextStatus,
+        admin_reply: nextReply || null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id);
+
+    if (error) {
+      setAdminNotice('Update fail hua: ' + error.message);
+    } else {
+      setAdminNotice('Complaint status & reply update ho gaya.');
+      await loadComplaints();
+    }
+    setSavingId(null);
   }
+
+  async function handleDeleteComplaint(id: string) {
+    setAdminNotice(null);
+    const { error } = await supabase.from('customer_complaints').delete().eq('id', id);
+    if (error) {
+      setAdminNotice('Delete fail hua: ' + error.message);
+    } else {
+      await loadComplaints();
+    }
+  }
+
+  const filteredAdminComplaints = complaints.filter((c) => {
+    const matchesStatus = adminFilter === 'All' || (c.status || 'Pending') === adminFilter;
+    const q = adminSearch.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      c.subject.toLowerCase().includes(q) ||
+      c.message.toLowerCase().includes(q) ||
+      c.contact.toLowerCase().includes(q) ||
+      (c.user_email || '').toLowerCase().includes(q) ||
+      (c.deal_ref || '').toLowerCase().includes(q) ||
+      (c.category || '').toLowerCase().includes(q);
+    return matchesStatus && matchesSearch;
+  });
+
+  const statTotal = complaints.length;
+  const statPending = complaints.filter((c) => (c.status || 'Pending') === 'Pending').length;
+  const statReview = complaints.filter((c) => c.status === 'In Review').length;
+  const statResolved = complaints.filter((c) => c.status === 'Resolved').length;
 
   return (
     <>
@@ -237,6 +444,20 @@ export default function TrustFooter() {
             >
               Customer Complaint
             </button>
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={() => setModal('admin_complaints')}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-300 text-sm font-semibold hover:bg-amber-400/25 cursor-pointer transition"
+              >
+                Admin Complaints
+                {pendingCount > 0 ? (
+                  <span className="px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[11px] font-bold">
+                    {pendingCount}
+                  </span>
+                ) : null}
+              </button>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-2">
@@ -255,6 +476,7 @@ export default function TrustFooter() {
         </div>
       </footer>
 
+      {/* Verified Deals Modal */}
       {modal === 'proofs' ? (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 overflow-y-auto">
           <div className="bg-zinc-950 text-white border border-zinc-800 rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-5 space-y-5">
@@ -358,25 +580,48 @@ export default function TrustFooter() {
         </div>
       ) : null}
 
+      {/* Customer Complaint Modal */}
       {modal === 'complaint' ? (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 overflow-y-auto">
           <div className="bg-zinc-950 text-white border border-zinc-800 rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 space-y-5">
             <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
               <div>
                 <h2 className="text-lg font-bold text-red-400">Customer Complaint & Support</h2>
-                <p className="text-xs text-zinc-400">Koi bhi deal issue ya scam report yahan submit karein</p>
+                <p className="text-xs text-zinc-400">Koi bhi deal issue ya scam report yahan submit karein — seedha Admin ko milegi</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setModal(null)}
-                className="px-3 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-sm cursor-pointer"
-              >
-                Close
-              </button>
+              <div className="flex items-center gap-2">
+                {isAdmin ? (
+                  <button
+                    type="button"
+                    onClick={() => setModal('admin_complaints')}
+                    className="px-3 py-1 rounded-lg bg-amber-400 text-black font-semibold text-xs cursor-pointer"
+                  >
+                    Open Admin Panel
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setModal(null)}
+                  className="px-3 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-sm cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
             </div>
 
             <form onSubmit={handleComplaintSubmit} className="space-y-3 p-4 rounded-xl bg-zinc-900 border border-zinc-800">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <select
+                  value={cCategory}
+                  onChange={(e) => setCCategory(e.target.value)}
+                  className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-sm text-white"
+                >
+                  {COMPLAINT_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
                 <input
                   type="text"
                   required
@@ -398,7 +643,7 @@ export default function TrustFooter() {
                   placeholder="Your WhatsApp / Phone / Email"
                   value={cContact}
                   onChange={(e) => setCContact(e.target.value)}
-                  className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-sm sm:col-span-2"
+                  className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-sm"
                 />
                 <textarea
                   rows={3}
@@ -408,54 +653,260 @@ export default function TrustFooter() {
                   onChange={(e) => setCMessage(e.target.value)}
                   className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-sm sm:col-span-2"
                 />
+                <label className="text-xs text-zinc-400 space-y-1 sm:col-span-2">
+                  <span>Screenshot Proof (Optional)</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleEvidenceUpload}
+                    className="block w-full text-xs text-zinc-300"
+                  />
+                </label>
               </div>
               {compNotice ? <div className="text-xs text-amber-300">{compNotice}</div> : null}
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || uploadingEvidence}
                 className="px-4 py-2 rounded-lg bg-red-500 text-white font-semibold text-sm cursor-pointer disabled:opacity-50"
               >
-                {submitting ? 'Submitting...' : 'Submit Complaint'}
+                {submitting ? 'Submitting...' : uploadingEvidence ? 'Uploading Screenshot...' : 'Submit Complaint'}
               </button>
             </form>
 
-            {complaints.length > 0 ? (
+            {userId ? (
               <div className="space-y-2">
                 <div className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
-                  {isAdmin ? 'All Customer Complaints (Admin)' : 'Your Submitted Complaints'}
+                  Your Submitted Complaints ({complaints.filter((c) => c.user_id === userId).length})
                 </div>
-                {complaints.map((c) => (
-                  <div key={c.id} className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-sm">{c.subject}</span>
-                      <span
-                        className={`text-xs px-2 py-0.5 rounded-md font-medium ${
-                          c.status === 'Resolved'
-                            ? 'bg-emerald-500/20 text-emerald-300'
-                            : 'bg-amber-500/20 text-amber-300'
-                        }`}
-                      >
-                        {c.status}
-                      </span>
-                    </div>
-                    {c.deal_ref ? <div className="text-xs text-zinc-400">Ref: {c.deal_ref}</div> : null}
-                    <p className="text-xs text-zinc-300">{c.message}</p>
-                    <div className="flex items-center justify-between pt-1 text-[11px] text-zinc-400">
-                      <span>Contact: {c.contact}</span>
-                      {isAdmin ? (
-                        <button
-                          type="button"
-                          onClick={() => handleToggleStatus(c.id, c.status)}
-                          className="text-amber-400 hover:underline cursor-pointer"
-                        >
-                          Mark as {c.status === 'Resolved' ? 'Pending' : 'Resolved'}
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
+                {loadingComplaints ? (
+                  <div className="text-xs text-zinc-400">Loading...</div>
+                ) : complaints.filter((c) => c.user_id === userId).length === 0 ? (
+                  <div className="text-xs text-zinc-500">Aapne abhi koi complaint submit nahi ki hai.</div>
+                ) : (
+                  complaints
+                    .filter((c) => c.user_id === userId)
+                    .map((c) => (
+                      <div key={c.id} className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-sm">{c.subject}</span>
+                            {c.category ? (
+                              <span className="text-[11px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">
+                                {c.category}
+                              </span>
+                            ) : null}
+                          </div>
+                          <span className={`text-xs px-2 py-0.5 rounded-md border font-medium ${getStatusBadgeClass(c.status)}`}>
+                            {c.status}
+                          </span>
+                        </div>
+                        {c.deal_ref ? <div className="text-xs text-zinc-400">Ref: {c.deal_ref}</div> : null}
+                        <p className="text-xs text-zinc-300">{c.message}</p>
+                        {c.admin_reply ? (
+                          <div className="mt-2 p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-200">
+                            <span className="font-semibold text-emerald-400">Admin Reply: </span>
+                            {c.admin_reply}
+                          </div>
+                        ) : null}
+                      </div>
+                    ))
+                )}
+              </div>
+            ) : (
+              <div className="text-xs text-zinc-400">
+                Tip: Login karke complaint submit karne par aap yahan uska live status aur Admin reply track kar sakte hain.
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Dedicated Admin Panel: Complaints Section */}
+      {modal === 'admin_complaints' && isAdmin ? (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 overflow-y-auto">
+          <div className="bg-zinc-950 text-white border border-zinc-800 rounded-2xl w-full max-w-5xl max-h-[92vh] overflow-y-auto p-5 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
+              <div>
+                <h2 className="text-lg font-bold text-red-400">Admin Panel — Customer Complaints</h2>
+                <p className="text-xs text-zinc-400">Sabhi users ki complaints manage karein, status badlein aur reply bhejein</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => loadComplaints()}
+                  className="px-3 py-1.5 rounded-lg bg-zinc-800 border border-zinc-700 text-xs font-medium cursor-pointer"
+                >
+                  Refresh
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModal(null)}
+                  className="px-3 py-1.5 rounded-lg bg-zinc-800 border border-zinc-700 text-sm cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+
+            {/* Stats */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3 rounded-xl bg-zinc-900 border border-zinc-800">
+                <div className="text-xs text-zinc-400">Total Complaints</div>
+                <div className="text-2xl font-bold mt-1">{statTotal}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-zinc-900 border border-amber-500/25">
+                <div className="text-xs text-amber-300">Pending</div>
+                <div className="text-2xl font-bold text-amber-400 mt-1">{statPending}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-zinc-900 border border-sky-500/25">
+                <div className="text-xs text-sky-300">In Review</div>
+                <div className="text-2xl font-bold text-sky-400 mt-1">{statReview}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-zinc-900 border border-emerald-500/25">
+                <div className="text-xs text-emerald-300">Resolved</div>
+                <div className="text-2xl font-bold text-emerald-400 mt-1">{statResolved}</div>
+              </div>
+            </div>
+
+            {/* Filter & Search */}
+            <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+              <div className="flex flex-wrap gap-2">
+                {['All', ...STATUS_OPTIONS].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setAdminFilter(st)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                      adminFilter === st ? 'bg-amber-400 text-black' : 'bg-zinc-900 text-zinc-300 border border-zinc-800'
+                    }`}
+                  >
+                    {st}
+                  </button>
                 ))}
               </div>
+              <input
+                type="text"
+                placeholder="Search subject, contact, email, deal ref..."
+                value={adminSearch}
+                onChange={(e) => setAdminSearch(e.target.value)}
+                className="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-sm sm:w-72"
+              />
+            </div>
+
+            {adminNotice ? (
+              <div className="p-2.5 rounded-lg bg-zinc-900 border border-amber-500/30 text-xs text-amber-300">
+                {adminNotice}
+              </div>
             ) : null}
+
+            {/* Complaints List */}
+            {loadingComplaints ? (
+              <div className="text-sm text-zinc-400 py-6">Complaints load ho rahi hain...</div>
+            ) : filteredAdminComplaints.length === 0 ? (
+              <div className="text-sm text-zinc-400 py-8 text-center">Is filter mein koi complaint nahi hai.</div>
+            ) : (
+              <div className="space-y-4">
+                {filteredAdminComplaints.map((c) => {
+                  const waLink = getWhatsAppLink(c.contact);
+                  return (
+                    <div key={c.id} className="p-4 rounded-xl bg-zinc-900 border border-zinc-800 space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-base">{c.subject}</span>
+                            {c.category ? (
+                              <span className="text-[11px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">
+                                {c.category}
+                              </span>
+                            ) : null}
+                            <span className={`text-xs px-2 py-0.5 rounded-md border font-medium ${getStatusBadgeClass(c.status)}`}>
+                              {c.status}
+                            </span>
+                          </div>
+                          <div className="text-xs text-zinc-400 flex flex-wrap gap-3">
+                            <span>User: {c.user_email || 'Guest'}</span>
+                            <span>Contact: {c.contact}</span>
+                            {c.deal_ref ? <span>Deal Ref: {c.deal_ref}</span> : null}
+                            <span>{new Date(c.created_at).toLocaleString('en-IN')}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {waLink ? (
+                            <a
+                              href={waLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/25"
+                            >
+                              WhatsApp User
+                            </a>
+                          ) : null}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteComplaint(c.id)}
+                            className="px-2.5 py-1 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-xs cursor-pointer hover:bg-red-500/20"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+
+                      <p className="text-sm text-zinc-200 bg-zinc-950/70 p-3 rounded-lg border border-zinc-800 whitespace-pre-wrap">
+                        {c.message}
+                      </p>
+
+                      {c.evidence_url ? (
+                        <div>
+                          <a
+                            href={c.evidence_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-block"
+                          >
+                            <img
+                              src={c.evidence_url}
+                              alt="Complaint Proof"
+                              className="max-h-44 rounded-lg border border-zinc-700 object-contain bg-black"
+                            />
+                          </a>
+                        </div>
+                      ) : null}
+
+                      {/* Admin Action Bar */}
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t border-zinc-800">
+                        <select
+                          value={statusDrafts[c.id] || c.status || 'Pending'}
+                          onChange={(e) => setStatusDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                          className="sm:col-span-3 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-white"
+                        >
+                          {STATUS_OPTIONS.map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="text"
+                          placeholder="Admin reply likhein (user ko dikhega)..."
+                          value={replyDrafts[c.id] ?? ''}
+                          onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                          className="sm:col-span-6 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-white"
+                        />
+                        <button
+                          type="button"
+                          disabled={savingId === c.id}
+                          onClick={() => handleAdminSaveComplaint(c.id)}
+                          className="sm:col-span-3 px-3 py-2 rounded-lg bg-amber-400 text-black font-semibold text-xs cursor-pointer disabled:opacity-50"
+                        >
+                          {savingId === c.id ? 'Saving...' : 'Save Update'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       ) : null}
