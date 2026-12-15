@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'FF Escrow Vault | Verified Account Escrow Marketplace',
+  title: 'YashMishra | Verified Account Escrow Marketplace',
   description:
     'Admin-verified Free Fire account marketplace protected by a 2-Step Binding Escrow workflow.',
 };
