@@ -40,6 +40,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'uploaded' | 'sold' | 'purchased' | 'details'>(
     isOwnProfile ? 'details' : 'uploaded'
   );
@@ -483,15 +484,39 @@ export default function UserProfile({ profileId, username, isOwnProfile = false 
           <div className="text-sm text-zinc-400 py-4">No {activeTab} IDs yet.</div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {activeList.map((item) => (
-              <div key={item.id} className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between">
-                <div>
-                  <div className="font-medium text-sm">{item.title || 'FF Account'}</div>
-                  <div className="text-xs text-zinc-400 capitalize">{item.status || activeTab}</div>
+            {activeList.map((item) => {
+              const isSelected = selectedListingId === item.id;
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => setSelectedListingId(isSelected ? null : item.id)}
+                  className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-amber-400/50 transition cursor-pointer space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-medium text-sm text-white">{item.title || 'FF Account'}</div>
+                      <div className="text-xs text-zinc-400 capitalize">{item.status || activeTab}</div>
+                    </div>
+                    {item.price ? (
+                      <div className="font-bold text-emerald-400 text-sm">
+                        ?{Number(item.price).toLocaleString('en-IN')}
+                      </div>
+                    ) : null}
+                  </div>
+                  {isSelected && (
+                    <div className="pt-2 border-t border-zinc-800 text-xs text-zinc-300 flex flex-wrap items-center justify-between gap-2">
+                      <span>ID: <strong className="text-amber-400">{item.id}</strong></span>
+                      <span>Status: <strong className="capitalize text-white">{item.status || activeTab}</strong></span>
+                      {item.created_at ? (
+                        <span className="text-zinc-400">
+                          {new Date(item.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
                 </div>
-                {item.price ? <div className="font-bold text-emerald-400 text-sm">₹{Number(item.price).toLocaleString('en-IN')}</div> : null}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
