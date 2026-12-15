@@ -360,7 +360,8 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
         sender_id: currentUser.id,
         sender_role: 'admin',
         msg_type: 'system',
-        content: `Admin verified Escrow payment of \u20B9${deal.buyer_total.toLocaleString('en-IN')}! Step 2 Unlocked: Seller may now share the account credentials securely in this Deal Room.`,
+        content: `✅ Escrow Payment Verified by YashMishra Official Admin! Buyer's payment is safely locked in Escrow for UID: ${deal.listing?.ff_uid || 'N/A'}. Step 2 is now UNLOCKED — Seller may securely share the account credentials here.`,
+        offer_meta: { kind: 'payment_verified' },
       });
 
       fetch('/api/notify', {
@@ -411,6 +412,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
         sender_role: senderRole,
         msg_type: 'system',
         content: `🎉 Congratulations! Account transfer for UID: ${deal.listing?.ff_uid || 'N/A'} is now COMPLETED. Your 15-Day Recovery Guarantee under YashMishra Official Escrow starts today. Thank you for a safe deal!`,
+        offer_meta: { kind: 'deal_completed' },
       });
 
       fetch('/api/notify', {
@@ -865,6 +867,36 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
 
             if (m.msg_type === 'system') {
               const msgScreenshot = typeof meta?.screenshot_url === 'string' ? meta.screenshot_url : '';
+              const isPaymentVerified =
+                meta?.kind === 'payment_verified' ||
+                m.content.includes('Escrow Payment Verified') ||
+                m.content.includes('Admin verified Escrow payment');
+              const isDealCompleted =
+                meta?.kind === 'deal_completed' ||
+                m.content.includes('15-Day Recovery Guarantee') ||
+                m.content.includes('Deal COMPLETED');
+
+              if (isPaymentVerified || isDealCompleted) {
+                return (
+                  <div
+                    key={m.id}
+                    className="my-2 rounded-2xl border border-amber-400/60 bg-gradient-to-br from-amber-500/20 via-zinc-950/95 to-yellow-500/10 p-4 text-center shadow-[0_0_24px_rgba(251,191,36,0.18)] space-y-2"
+                  >
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-400/15 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
+                      {isDealCompleted
+                        ? '🏆 TRANSFER COMPLETED • 15-DAY RECOVERY GUARANTEE'
+                        : '✅ OFFICIAL PAYMENT VERIFIED • STEP 2 UNLOCKED'}
+                    </div>
+                    <p className="text-xs sm:text-sm font-semibold text-amber-100 leading-relaxed">
+                      {m.content}
+                    </p>
+                    <p className="text-[10px] font-medium text-amber-300/70 tracking-wide">
+                      YashMishra Official Escrow Protection
+                    </p>
+                  </div>
+                );
+              }
+
               return (
                 <div
                   key={m.id}
