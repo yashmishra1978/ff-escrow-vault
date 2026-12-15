@@ -411,7 +411,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
         sender_id: currentUser.id,
         sender_role: senderRole,
         msg_type: 'system',
-        content: `🎉 Congratulations! Account transfer for UID: ${deal.listing?.ff_uid || 'N/A'} is now COMPLETED. Your 15-Day Recovery Guarantee under YashMishra Official Escrow starts today. Thank you for a safe deal!`,
+        content: `🎉 Congratulations! This ID (UID: ${deal.listing?.ff_uid || 'N/A'}) is now SOLD & transfer is COMPLETED. Your 15-Day Recovery Guarantee under YashMishra Official Escrow starts today. Thank you for a safe deal!`,
         offer_meta: { kind: 'deal_completed' },
       });
 
@@ -858,6 +858,19 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
         </span>
       </div>
 
+      {deal.status === 'completed' && (
+        <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-500 text-white tracking-wide">
+              SOLD
+            </span>
+            <p className="text-xs sm:text-sm font-semibold text-rose-200">
+              THIS ID IS NOW SOLD (UID: {deal.listing?.ff_uid || 'N/A'}) — Deal Closed & Protected by 15-Day Recovery Guarantee.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* LIVE CHAT MESSAGES */}
       <div className="bg-zinc-900/90 backdrop-blur-md border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="h-80 overflow-y-auto space-y-3 pr-1">
@@ -884,7 +897,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
                   >
                     <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-400/15 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
                       {isDealCompleted
-                        ? '🏆 TRANSFER COMPLETED • 15-DAY RECOVERY GUARANTEE'
+                        ? '🏆 ID SOLD • TRANSFER COMPLETED • 15-DAY RECOVERY GUARANTEE'
                         : '✅ OFFICIAL PAYMENT VERIFIED • STEP 2 UNLOCKED'}
                     </div>
                     <p className="text-xs sm:text-sm font-semibold text-amber-100 leading-relaxed">
