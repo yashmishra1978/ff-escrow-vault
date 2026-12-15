@@ -24,7 +24,8 @@ interface SellIdFormProps {
 }
 
 const MAX_COLLECTION_FILES = 14;
-const MAX_VIDEO_MB = 45;
+const MAX_VIDEO_MB = 15;
+const MAX_IMAGE_MB = 6;
 
 export default function SellIdForm({ userProfile, onSuccess, onOpenTerms }: SellIdFormProps) {
   const supabase = createClient();
@@ -49,6 +50,10 @@ export default function SellIdForm({ userProfile, onSuccess, onOpenTerms }: Sell
   const validateFile = (file: File): boolean => {
     if (file.type.startsWith('video/') && file.size > MAX_VIDEO_MB * 1024 * 1024) {
       setError(`Video "${file.name}" exceeds ${MAX_VIDEO_MB}MB. Please upload a smaller video.`);
+      return false;
+    }
+    if (file.type.startsWith('image/') && file.size > MAX_IMAGE_MB * 1024 * 1024) {
+      setError(`Photo "${file.name}" exceeds ${MAX_IMAGE_MB}MB. Please upload a smaller image.`);
       return false;
     }
     return true;

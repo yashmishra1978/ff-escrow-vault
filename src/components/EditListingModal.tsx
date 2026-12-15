@@ -10,6 +10,9 @@ interface EditListingModalProps {
   onSaved: () => void;
 }
 
+const MAX_VIDEO_MB = 15;
+const MAX_IMAGE_MB = 6;
+
 export default function EditListingModal({ listing, onClose, onSaved }: EditListingModalProps) {
   const existingImages: string[] = Array.isArray(listing.images) ? listing.images : [];
   const [title, setTitle] = useState<string>(listing.title || '');

@@ -19,6 +19,58 @@ export default function AdminPanel({
   onOpenDeal,
 }: AdminPanelProps) {
   const supabase = createClient();
+  const [cleaningMedia, setCleaningMedia] = useState(false);
+  const [cleanupMsg, setCleanupMsg] = useState<string | null>(null);
+
+  const handleCleanSoldMedia = async () => {
+    if (!confirm('Delete extra collection photos & videos of all SOLD IDs? (Main profile thumbnail will be kept)')) return;
+    setCleaningMedia(true);
+    setCleanupMsg(null);
+    try {
+      const { data: soldRows, error: fetchErr } = await supabase
+        .from('listings')
+        .select('id, images')
+        .eq('status', 'sold');
+
+      if (fetchErr) throw fetchErr;
+
+      let cleanedListings = 0;
+      let removedFiles = 0;
+
+      for (const row of soldRows || []) {
+        const imgs: string[] = Array.isArray(row.images) ? row.images : [];
+        if (imgs.length <= 1) continue;
+
+        const extraUrls = imgs.slice(1);
+        const storagePaths = extraUrls
+          .map((u) => {
+            const marker = '/vault-images/';
+            const idx = u.indexOf(marker);
+            return idx !== -1 ? decodeURIComponent(u.slice(idx + marker.length).split('?')[0]) : null;
+          })
+          .filter((p): p is string => Boolean(p));
+
+        if (storagePaths.length > 0) {
+          await supabase.storage.from('vault-images').remove(storagePaths);
+          removedFiles += storagePaths.length;
+        }
+
+        await supabase.from('listings').update({ images: [imgs[0]] }).eq('id', row.id);
+        cleanedListings++;
+      }
+
+      setCleanupMsg(
+        cleanedListings > 0
+          ? `Cleaned ${removedFiles} extra media files from ${cleanedListings} sold ID(s)!`
+          : 'All sold IDs are already clean.'
+      );
+      onRefreshAll();
+    } catch (e: unknown) {
+      setCleanupMsg(e instanceof Error ? e.message : 'Cleanup failed.');
+    } finally {
+      setCleaningMedia(false);
+    }
+  };
   const [listings, setListings] = useState<Listing[]>([]);
   const [deals, setDeals] = useState<Deal[]>([]);
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
@@ -235,7 +287,26 @@ export default function AdminPanel({
       </div>
 
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
-        <h3 className="text-lg font-bold text-white mb-4">All Escrow Deals ({deals.length})</h3>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 bg-zinc-900/75 border border-amber-400/20 rounded-2xl p-4">
+        <div>
+          <p className="text-sm font-bold text-white">Storage Optimizer (Free Tier Guard)</p>
+          <p className="text-xs text-zinc-400">
+            Removes extra collection photos/videos from SOLD IDs while keeping the main profile photo.
+          </p>
+          {cleanupMsg && <p className="text-xs text-emerald-400 font-semibold mt-1">{cleanupMsg}</p>}
+        </div>
+        <button
+          type="button"
+          onClick={handleCleanSoldMedia}
+          disabled={cleaningMedia}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/35 disabled:opacity-50 transition cursor-pointer"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          {cleaningMedia ? 'Cleaning...' : 'Clean Sold Media'}
+        </button>
+      </div>
+
+      <h3 className="text-lg font-bold text-white mb-4">All Escrow Deals ({deals.length})</h3>
         {deals.length === 0 ? (
           <p className="text-sm text-zinc-500">No escrow deals have been created yet.</p>
         ) : (
