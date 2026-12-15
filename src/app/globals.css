@@ -42,20 +42,33 @@ body {
   background: #f59e0b;
 }
 
-/* Free Fire Sakura Wallpaper Backdrop */
+/* Premium Bright Free Fire Sakura Backdrop */
 .vault-grid-bg {
   position: relative;
+  isolation: isolate;
   background-color: #070709;
-  background-image:
-    linear-gradient(180deg, rgba(7, 7, 9, 0.68) 0%, rgba(7, 7, 9, 0.78) 55%, rgba(7, 7, 9, 0.92) 100%),
-    url('/ff-bg.jpg');
-  background-size: cover, cover;
-  background-position: center center, center center;
-  background-repeat: no-repeat, no-repeat;
-  background-attachment: fixed, fixed;
 }
 
-.vault-grid-bg > * {
-  position: relative;
-  z-index: 1;
+.vault-grid-bg::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image: url('/ff-bg.jpg');
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+  filter: brightness(1.12) contrast(1.08) saturate(1.22);
+}
+
+.vault-grid-bg::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 12%, rgba(251, 191, 36, 0.16), transparent 55%),
+    linear-gradient(180deg, rgba(7, 7, 9, 0.24) 0%, rgba(7, 7, 9, 0.36) 55%, rgba(7, 7, 9, 0.62) 100%);
 }
