@@ -56,16 +56,17 @@ function nameFromEmail(email: string): string {
 
 function escapeHtml(input: string): string {
   return input
-    .replace(/&/g, "\x26amp;")
-    .replace(/</g, "\x26lt;")
-    .replace(/>/g, "\x26gt;")
-    .replace(/"/g, "\x26quot;");
+    .replace(/&/g, "\u0026amp;")
+    .replace(/</g, "\u0026lt;")
+    .replace(/>/g, "\u0026gt;")
+    .replace(/"/g, "\u0026quot;");
 }
 
 function buildCleanEmail(params: {
   badge: string;
   headline: string;
   messageBox?: string;
+  highlightMessage?: boolean;
   summaryRows: Array<{ label: string; value: string }>;
   footerNote?: string;
 }): string {
@@ -80,17 +81,21 @@ function buildCleanEmail(params: {
     )
     .join("");
 
+  const msgStyle = params.highlightMessage
+    ? "margin-bottom:16px;padding:14px 16px;background:#f5c518;border:2px solid #fff3b0;border-radius:8px;font-size:15px;font-weight:700;color:#0b0b0d;line-height:1.45;"
+    : "margin-bottom:16px;padding:12px 14px;background:#1b180e;border:1px solid rgba(212,175,55,0.45);border-radius:8px;font-size:14px;color:#ffffff;line-height:1.45;";
+
   return `
   <div style="background:#0b0b0d;padding:20px 12px;font-family:Arial,Helvetica,sans-serif;color:#f5f0e1;">
     <div style="max-width:480px;margin:0 auto;background:#131210;border:1px solid #d4af37;border-radius:12px;overflow:hidden;">
       <div style="padding:18px 20px;border-bottom:1px solid #2a2415;">
-        <div style="display:inline-block;background:#d4af37;color:#0b0b0d;font-size:10px;font-weight:700;padding:4px 10px;border-radius:999px;letter-spacing:0.6px;text-transform:uppercase;">${escapeHtml(params.badge)}</div>
+        <div style="display:inline-block;background:${params.highlightMessage ? "#f5c518" : "#d4af37"};color:#0b0b0d;font-size:10px;font-weight:700;padding:4px 10px;border-radius:999px;letter-spacing:0.6px;text-transform:uppercase;">${escapeHtml(params.badge)}</div>
         <h2 style="margin:12px 0 0;font-size:18px;color:#f7df8b;line-height:1.35;">${escapeHtml(params.headline)}</h2>
       </div>
       <div style="padding:16px 20px;">
         ${
           params.messageBox
-            ? `<div style="margin-bottom:16px;padding:12px 14px;background:#1b180e;border:1px solid rgba(212,175,55,0.45);border-radius:8px;font-size:14px;color:#ffffff;line-height:1.45;">"${escapeHtml(params.messageBox)}"</div>`
+            ? `<div style="${msgStyle}">${escapeHtml(params.messageBox)}</div>`
             : ""
         }
         <table style="width:100%;border-collapse:collapse;">
@@ -170,40 +175,61 @@ async function resolveUsers(record: RowData) {
       }
 
       const ids = Array.from(new Set([buyerId, sellerId, senderId].filter(Boolean)));
+      const applyProfile = (pId: string, pEmail: string, pName: string) => {
+        if (pId === buyerId) {
+          buyerEmail = buyerEmail || pEmail;
+          buyerName = buyerName || pName;
+        }
+        if (pId === sellerId) {
+          sellerEmail = sellerEmail || pEmail;
+          sellerName = sellerName || pName;
+        }
+        if (pId === senderId) {
+          senderEmail = senderEmail || pEmail;
+          senderName = senderName || pName;
+        }
+      };
+
       if (ids.length > 0) {
-        const { data: profiles } = await supabase
-          .from("private_user_details")
-          .select("*")
-          .in("id", ids);
+        for (const tbl of ["profiles", "private_user_details"]) {
+          const { data: rows } = await supabase.from(tbl).select("*").in("id", ids);
+          if (Array.isArray(rows)) {
+            for (const p of rows) {
+              applyProfile(
+                String(p.id || ""),
+                pickFirstEmail(p, ["email", "user_email", "contact_email"]),
+                pickFirstText(p, ["username", "full_name", "name", "display_name"])
+              );
+            }
+          }
+        }
 
-        if (Array.isArray(profiles)) {
-          for (const p of profiles) {
-            const pId = String(p.id || "");
-            const pEmail = pickFirstEmail(p, ["email", "user_email", "contact_email"]);
-            const pName = pickFirstText(p, ["username", "full_name", "name", "display_name"]);
-
-            if (pId === buyerId) {
-              buyerEmail = buyerEmail || pEmail;
-              buyerName = buyerName || pName;
+        // Fallback to Supabase Auth admin lookup for username & email
+        for (const uid of ids) {
+          try {
+            const { data } = await supabase.auth.admin.getUserById(uid);
+            const u = data?.user;
+            if (u) {
+              const meta = (u.user_metadata || {}) as RowData;
+              const authEmail = cleanStr(u.email);
+              const authName =
+                pickFirstText(meta, ["username", "full_name", "name", "display_name"]) ||
+                nameFromEmail(authEmail);
+              applyProfile(uid, authEmail, authName);
             }
-            if (pId === sellerId) {
-              sellerEmail = sellerEmail || pEmail;
-              sellerName = sellerName || pName;
-            }
-            if (pId === senderId) {
-              senderEmail = senderEmail || pEmail;
-              senderName = senderName || pName;
-            }
+          } catch {
+            // ignore if key doesn't have admin scope
           }
         }
       }
     } catch {
-      // Fallback cleanly without breaking notifications
+      // Fallback cleanly
     }
   }
 
-  buyerName = buyerName || nameFromEmail(buyerEmail) || "Buyer";
-  sellerName = sellerName || nameFromEmail(sellerEmail) || "Seller";
+  buyerName = buyerName || nameFromEmail(buyerEmail) || "buyer";
+  sellerName = sellerName || nameFromEmail(sellerEmail) || "seller";
+  senderName = senderName || nameFromEmail(senderEmail) || "";
 
   return { buyerEmail, sellerEmail, senderEmail, buyerName, sellerName, senderName, dealId };
 }
@@ -256,9 +282,16 @@ export async function POST(req: NextRequest) {
     } = await resolveUsers(record);
 
     const role = (pickFirstText(record, ["sender_role", "role"]) || "user").toLowerCase();
-    const displaySender =
+    const isAdminSender =
+      role === "admin" ||
+      senderEmail.toLowerCase() === adminEmail.toLowerCase() ||
+      senderEmail.toLowerCase() === smtpUser.toLowerCase();
+
+    const rawSender =
       senderName ||
-      (role === "buyer" ? buyerName : role === "seller" ? sellerName : "User");
+      (role === "buyer" ? buyerName : role === "seller" ? sellerName : "user");
+
+    const senderTag = isAdminSender ? "ADMIN" : `${rawSender}(${role})`;
 
     const messageText = pickFirstText(record, ["content", "message", "text", "body", "note"]);
     const statusVal = pickFirstText(record, [
@@ -280,14 +313,14 @@ export async function POST(req: NextRequest) {
     const isCompleted = /complet|done/i.test(statusVal);
     const isApproval = table === "listings" || /approv|pending/i.test(statusVal);
 
-    let badge = "NEW UPDATE";
+    let badge = isAdminSender ? "ADMIN UPDATE" : "NEW UPDATE";
     let subject = `FF Escrow Alert (${shortId(dealId) || table})`;
     let headline = `Update in ${table} (${op})`;
 
     if (isChat) {
-      badge = "NEW CHAT";
-      subject = `New Chat: ${displaySender} (${role.toUpperCase()}) sent a message`;
-      headline = `${displaySender} (${role.toUpperCase()}) ne message bheja`;
+      badge = isAdminSender ? "ADMIN MESSAGE" : "NEW CHAT";
+      subject = `${senderTag} sent a message`;
+      headline = `${senderTag} ne message bheja`;
     } else if (isCompleted) {
       badge = "DEAL COMPLETED";
       subject = `Deal ${shortId(dealId)} Completed`;
@@ -305,10 +338,10 @@ export async function POST(req: NextRequest) {
     const summaryRows = [
       {
         label: "From",
-        value: `${displaySender} (${role.toUpperCase()})${senderEmail ? ` - ${senderEmail}` : ""}`,
+        value: `${senderTag}${senderEmail && !isAdminSender ? ` - ${senderEmail}` : ""}`,
       },
-      { label: "Buyer", value: buyerEmail ? `${buyerName} (${buyerEmail})` : buyerName },
-      { label: "Seller", value: sellerEmail ? `${sellerName} (${sellerEmail})` : sellerName },
+      { label: "Buyer", value: `${buyerName}(buyer)${buyerEmail ? ` - ${buyerEmail}` : ""}` },
+      { label: "Seller", value: `${sellerName}(seller)${sellerEmail ? ` - ${sellerEmail}` : ""}` },
       { label: "Status", value: statusVal },
       { label: "Deal Ref", value: shortId(dealId) },
       { label: "Time", value: `${timeIST} IST` },
@@ -324,6 +357,7 @@ export async function POST(req: NextRequest) {
         badge,
         headline,
         messageBox: messageText,
+        highlightMessage: isAdminSender,
         summaryRows,
       }),
     });
@@ -333,13 +367,17 @@ export async function POST(req: NextRequest) {
       await transporter.sendMail({
         from: `"FF Escrow Vault" <${smtpUser}>`,
         to: buyerEmail,
-        subject: `FF Escrow: ${sellerName} (${shortId(dealId) || "Deal"})`,
+        subject: isAdminSender
+          ? `ADMIN Message (${shortId(dealId) || "Deal"})`
+          : `FF Escrow: ${sellerName}(seller) (${shortId(dealId) || "Deal"})`,
         html: buildCleanEmail({
           badge,
-          headline: `${sellerName} (Seller) ke saath update`,
+          headline: isAdminSender ? "ADMIN ne message bheja" : `${sellerName}(seller) ke saath update`,
           messageBox: messageText,
+          highlightMessage: isAdminSender,
           summaryRows: [
-            { label: "Seller", value: `${sellerName} (${sellerEmail})` },
+            { label: "From", value: senderTag },
+            { label: "Seller", value: `${sellerName}(seller) - ${sellerEmail}` },
             { label: "Deal Ref", value: shortId(dealId) },
             { label: "Time", value: `${timeIST} IST` },
           ],
@@ -351,13 +389,17 @@ export async function POST(req: NextRequest) {
       await transporter.sendMail({
         from: `"FF Escrow Vault" <${smtpUser}>`,
         to: sellerEmail,
-        subject: `FF Escrow: ${buyerName} (${shortId(dealId) || "Deal"})`,
+        subject: isAdminSender
+          ? `ADMIN Message (${shortId(dealId) || "Deal"})`
+          : `FF Escrow: ${buyerName}(buyer) (${shortId(dealId) || "Deal"})`,
         html: buildCleanEmail({
           badge,
-          headline: `${buyerName} (Buyer) ke saath update`,
+          headline: isAdminSender ? "ADMIN ne message bheja" : `${buyerName}(buyer) ke saath update`,
           messageBox: messageText,
+          highlightMessage: isAdminSender,
           summaryRows: [
-            { label: "Buyer", value: `${buyerName} (${buyerEmail})` },
+            { label: "From", value: senderTag },
+            { label: "Buyer", value: `${buyerName}(buyer) - ${buyerEmail}` },
             { label: "Deal Ref", value: shortId(dealId) },
             { label: "Time", value: `${timeIST} IST` },
           ],
@@ -373,4 +415,3 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
-
