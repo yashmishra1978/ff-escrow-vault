@@ -14,8 +14,8 @@ export default function SplashIntro() {
     }
     sessionStorage.setItem('ym_splash_seen', '1');
 
-    const fadeTimer = setTimeout(() => setFading(true), 1750);
-    const hideTimer = setTimeout(() => setVisible(false), 2350);
+    const fadeTimer = setTimeout(() => setFading(true), 2500);
+    const hideTimer = setTimeout(() => setVisible(false), 3200);
 
     return () => {
       clearTimeout(fadeTimer);
@@ -38,7 +38,7 @@ export default function SplashIntro() {
         background: 'radial-gradient(circle at center, #1c1917 0%, #09090b 70%)',
         opacity: fading ? 0 : 1,
         transform: fading ? 'scale(1.04)' : 'scale(1)',
-        transition: 'opacity 600ms cubic-bezier(0.22, 1, 0.36, 1), transform 600ms cubic-bezier(0.22, 1, 0.36, 1)',
+        transition: 'opacity 700ms cubic-bezier(0.22, 1, 0.36, 1), transform 700ms cubic-bezier(0.22, 1, 0.36, 1)',
         pointerEvents: fading ? 'none' : 'auto',
       }}
     >
@@ -66,7 +66,7 @@ export default function SplashIntro() {
           height: '150px',
           objectFit: 'contain',
           borderRadius: '24px',
-          animation: 'ymLogoPop 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards',
+          animation: 'ymLogoPop 1100ms cubic-bezier(0.16, 1, 0.3, 1) forwards',
         }}
       />
 
@@ -79,7 +79,7 @@ export default function SplashIntro() {
           color: '#fbbf24',
           textTransform: 'uppercase',
           opacity: 0,
-          animation: 'ymTextFade 700ms ease 350ms forwards',
+          animation: 'ymTextFade 850ms ease 500ms forwards',
         }}
       >
         OFFICIAL ESCROW VAULT
@@ -100,7 +100,7 @@ export default function SplashIntro() {
             height: '100%',
             background: 'linear-gradient(90deg, #b45309, #fbbf24, #fef3c7)',
             borderRadius: '999px',
-            animation: 'ymBarLoad 1600ms cubic-bezier(0.4, 0, 0.2, 1) forwards',
+            animation: 'ymBarLoad 2400ms cubic-bezier(0.4, 0, 0.2, 1) forwards',
           }}
         />
       </div>
