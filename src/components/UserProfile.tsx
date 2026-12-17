@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import EditListingModal from './EditListingModal';
 
 import React, { useEffect, useState } from 'react';
@@ -381,7 +381,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
                   <span>Full Name (Optional)</span>
                   <input
                     type="text"
-                    placeholder="Apna naam likhein"
+                    placeholder="Enter your name"
                     value={pub.full_name || ''}
                     onChange={(e) => setPub({ ...pub, full_name: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
@@ -415,7 +415,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
 
               <div className="border-t border-zinc-800 pt-3">
                 <p className="text-xs text-zinc-400 mb-2">
-                  Private Contact Details (Optional — Sirf aapko aur Admin ko dikhenge)
+                  Private Contact Details (Optional â€” Sirf aapko aur Admin ko dikhenge)
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
@@ -532,7 +532,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
 
                     {item.account_level ? (
                       <span className="absolute top-3 left-3 bg-black/80 backdrop-blur-sm text-amber-400 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-amber-400/20">
-                        Lv. {item.account_level} • PROFILE
+                        Lv. {item.account_level} â€¢ PROFILE
                       </span>
                     ) : null}
 
@@ -566,10 +566,10 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
                     <div className="pt-2 border-t border-zinc-800/90 space-y-3">
                       <div className="flex items-baseline justify-between">
                         <span className="text-lg font-black text-emerald-400">
-                          ₹{priceVal.toLocaleString('en-IN')}
+                          â‚¹{priceVal.toLocaleString('en-IN')}
                         </span>
                         <span className="text-[11px] text-zinc-500">
-                          Min Offer ₹{minOffer.toLocaleString('en-IN')}
+                          Min Offer â‚¹{minOffer.toLocaleString('en-IN')}
                         </span>
                       </div>
 

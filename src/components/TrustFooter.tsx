@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
@@ -456,7 +456,7 @@ export default function TrustFooter() {
               YashMIshra
             </div>
             <p className="text-xs text-zinc-400 mt-1">
-              Trusted FF Escrow Vault • Verified Deals & Safe Account Trading
+              Trusted FF Escrow Vault â€¢ Verified Deals & Safe Account Trading
             </p>
           </div>
 
@@ -540,7 +540,7 @@ export default function TrustFooter() {
                   />
                   <input
                     type="number"
-                    placeholder="Deal Amount in ₹ (Optional)"
+                    placeholder="Deal Amount in â‚¹ (Optional)"
                     value={pAmount}
                     onChange={(e) => setPAmount(e.target.value)}
                     className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-sm"
@@ -586,13 +586,13 @@ export default function TrustFooter() {
                         <span className="font-semibold text-sm">{item.title}</span>
                         {item.amount ? (
                           <span className="text-xs font-bold text-emerald-400">
-                            ₹{Number(item.amount).toLocaleString('en-IN')}
+                            â‚¹{Number(item.amount).toLocaleString('en-IN')}
                           </span>
                         ) : null}
                       </div>
                       {item.description ? <p className="text-xs text-zinc-400">{item.description}</p> : null}
                       <div className="flex items-center justify-between pt-2">
-                        <span className="text-[11px] text-emerald-400">✓ Admin Verified Deal</span>
+                        <span className="text-[11px] text-emerald-400">âœ“ Admin Verified Deal</span>
                         {isAdmin ? (
                           <button
                             type="button"
@@ -619,7 +619,7 @@ export default function TrustFooter() {
             <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
               <div>
                 <h2 className="text-lg font-bold text-red-400">Customer Complaint & Support</h2>
-                <p className="text-xs text-zinc-400">Koi bhi deal issue ya scam report yahan submit karein — seedha Admin ko milegi</p>
+                <p className="text-xs text-zinc-400">Submit any deal issue or scam report here - it goes directly to Admin</p>
               </div>
               <div className="flex items-center gap-2">
                 {isAdmin ? (
@@ -759,7 +759,7 @@ export default function TrustFooter() {
           <div className="bg-zinc-950 text-white border border-zinc-800 rounded-2xl w-full max-w-5xl max-h-[92vh] overflow-y-auto p-5 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
               <div>
-                <h2 className="text-lg font-bold text-red-400">Admin Panel — Customer Complaints</h2>
+                <h2 className="text-lg font-bold text-red-400">Admin Panel â€” Customer Complaints</h2>
                 <p className="text-xs text-zinc-400">Manage all user complaints, update status, and send replies</p>
               </div>
               <div className="flex items-center gap-2">

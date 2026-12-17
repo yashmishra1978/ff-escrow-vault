@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState } from 'react';
 import { X, Upload, Trash2, Save, Loader2, Image as ImageIcon } from 'lucide-react';
@@ -81,7 +81,7 @@ export default function EditListingModal({ listing, onClose, onSaved }: EditList
 
   const handleSave = async () => {
     if (!title.trim()) {
-      setError('Caption / Title khali nahi ho sakta.');
+      setError('Caption / Title cannot be empty.');
       return;
     }
     setError(null);
@@ -100,7 +100,7 @@ export default function EditListingModal({ listing, onClose, onSaved }: EditList
         .select('id');
 
       if (!updateErr && (!updatedRows || updatedRows.length === 0)) {
-        throw new Error('Permission denied (RLS): Supabase me update policy run karein.');
+        throw new Error('Permission denied (RLS): Please run the update policy in Supabase.');
       }
 
       if (updateErr) throw updateErr;
@@ -229,3 +229,4 @@ export default function EditListingModal({ listing, onClose, onSaved }: EditList
     </div>
   );
 }
+
