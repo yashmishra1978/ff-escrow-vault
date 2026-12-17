@@ -320,11 +320,11 @@ export async function POST(req: NextRequest) {
     if (isChat) {
       badge = isAdminSender ? "ADMIN MESSAGE" : "NEW CHAT";
       subject = `${senderTag} sent a message`;
-      headline = `${senderTag} ne message bheja`;
+      headline = `${senderTag} sent a new message`;
     } else if (isCompleted) {
       badge = "DEAL COMPLETED";
       subject = `Deal ${shortId(dealId)} Completed`;
-      headline = `Deal ${shortId(dealId)} complete ho gayi`;
+      headline = `Deal ${shortId(dealId)} has been completed`;
     } else if (isPayment) {
       badge = "PAYMENT PROOF";
       subject = `Payment update for Deal ${shortId(dealId)}`;
@@ -332,7 +332,7 @@ export async function POST(req: NextRequest) {
     } else if (isApproval) {
       badge = "APPROVAL";
       subject = `Listing / Approval update`;
-      headline = `Naya listing ya approval update aaya hai`;
+      headline = `New listing or approval update`;
     }
 
     const summaryRows = [
@@ -372,7 +372,7 @@ export async function POST(req: NextRequest) {
           : `FF Escrow: ${sellerName}(seller) (${shortId(dealId) || "Deal"})`,
         html: buildCleanEmail({
           badge,
-          headline: isAdminSender ? "ADMIN ne message bheja" : `${sellerName}(seller) ke saath update`,
+          headline: isAdminSender ? "New message from ADMIN" : `Update with ${sellerName}(seller)`,
           messageBox: messageText,
           highlightMessage: isAdminSender,
           summaryRows: [
@@ -381,7 +381,7 @@ export async function POST(req: NextRequest) {
             { label: "Deal Ref", value: shortId(dealId) },
             { label: "Time", value: `${timeIST} IST` },
           ],
-          footerNote: "Safety ke liye saari payments aur proofs FF Escrow Vault ke andar hi karein.",
+          footerNote: "For your safety, please keep all payments and proofs inside FF Escrow Vault.",
         }),
       });
       sentTo.push(buyerEmail);
@@ -394,7 +394,7 @@ export async function POST(req: NextRequest) {
           : `FF Escrow: ${buyerName}(buyer) (${shortId(dealId) || "Deal"})`,
         html: buildCleanEmail({
           badge,
-          headline: isAdminSender ? "ADMIN ne message bheja" : `${buyerName}(buyer) ke saath update`,
+          headline: isAdminSender ? "New message from ADMIN" : `Update with ${buyerName}(buyer)`,
           messageBox: messageText,
           highlightMessage: isAdminSender,
           summaryRows: [
@@ -403,7 +403,7 @@ export async function POST(req: NextRequest) {
             { label: "Deal Ref", value: shortId(dealId) },
             { label: "Time", value: `${timeIST} IST` },
           ],
-          footerNote: "Safety ke liye saari payments aur proofs FF Escrow Vault ke andar hi karein.",
+          footerNote: "For your safety, please keep all payments and proofs inside FF Escrow Vault.",
         }),
       });
       sentTo.push(sellerEmail);
@@ -415,4 +415,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
 
