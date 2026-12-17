@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState } from 'react';
 import { X, Upload, Trash2, Save, Loader2, Image as ImageIcon } from 'lucide-react';

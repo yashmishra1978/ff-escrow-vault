@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { calculateEscrowAmounts } from '@/lib/escrowFee';
 
 import { useEffect, useState, useCallback, useRef } from 'react';
@@ -360,7 +360,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
         sender_id: currentUser.id,
         sender_role: 'admin',
         msg_type: 'system',
-        content: `âœ… Escrow Payment Verified by YashMishra Official Admin! Buyer's payment is safely locked in Escrow for UID: ${deal.listing?.ff_uid || 'N/A'}. Step 2 is now UNLOCKED â€” Seller may securely share the account credentials here.`,
+        content: `✅ Escrow Payment Verified by YashMishra Official Admin! Buyer's payment is safely locked in Escrow for UID: ${deal.listing?.ff_uid || 'N/A'}. Step 2 is now UNLOCKED — Seller may securely share the account credentials here.`,
         offer_meta: { kind: 'payment_verified' },
       });
 
@@ -411,7 +411,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
         sender_id: currentUser.id,
         sender_role: senderRole,
         msg_type: 'system',
-        content: `ðŸŽ‰ Congratulations! This ID (UID: ${deal.listing?.ff_uid || 'N/A'}) is now SOLD & transfer is COMPLETED. Your 15-Day Recovery Guarantee under YashMishra Official Escrow starts today. Thank you for a safe deal!`,
+        content: `🎉 Congratulations! This ID (UID: ${deal.listing?.ff_uid || 'N/A'}) is now SOLD & transfer is COMPLETED. Your 15-Day Recovery Guarantee under YashMishra Official Escrow starts today. Thank you for a safe deal!`,
         offer_meta: { kind: 'deal_completed' },
       });
 
@@ -473,7 +473,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p className="text-xs text-zinc-400">
-              UID: <strong className="text-white">{deal.listing?.ff_uid}</strong> â€¢ Buyer:{' '}
+              UID: <strong className="text-white">{deal.listing?.ff_uid}</strong> • Buyer:{' '}
               <button
                 type="button"
                 onClick={(e) => {
@@ -483,7 +483,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
                 className="font-bold text-amber-400 underline-offset-2 hover:underline cursor-pointer"
               >
                 {deal.buyer?.username || 'Buyer'}
-              </button> â€¢ Seller:{' '}
+              </button> • Seller:{' '}
               <button
                 type="button"
                 onClick={(e) => {
@@ -821,7 +821,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
           <div className="bg-zinc-950 border border-emerald-500/40 rounded-2xl p-5 space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold text-emerald-400 uppercase">
               <ShieldCheck className="w-4 h-4" />
-              Step 2 of 2: Escrow Payment Verified â€” Credential Handover &amp; Confirmation
+              Step 2 of 2: Escrow Payment Verified — Credential Handover &amp; Confirmation
             </div>
             <p className="text-xs text-zinc-300 leading-relaxed">
               {isSeller
@@ -865,7 +865,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
               SOLD
             </span>
             <p className="text-xs sm:text-sm font-semibold text-rose-200">
-              THIS ID IS NOW SOLD (UID: {deal.listing?.ff_uid || 'N/A'}) â€” Deal Closed & Protected by 15-Day Recovery Guarantee.
+              THIS ID IS NOW SOLD (UID: {deal.listing?.ff_uid || 'N/A'}) — Deal Closed & Protected by 15-Day Recovery Guarantee.
             </p>
           </div>
         </div>
@@ -897,8 +897,8 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
                   >
                     <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-400/15 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
                       {isDealCompleted
-                        ? 'ðŸ† ID SOLD â€¢ TRANSFER COMPLETED â€¢ 15-DAY RECOVERY GUARANTEE'
-                        : 'âœ… OFFICIAL PAYMENT VERIFIED â€¢ STEP 2 UNLOCKED'}
+                        ? '🏆 ID SOLD • TRANSFER COMPLETED • 15-DAY RECOVERY GUARANTEE'
+                        : '✅ OFFICIAL PAYMENT VERIFIED • STEP 2 UNLOCKED'}
                     </div>
                     <p className="text-xs sm:text-sm font-semibold text-amber-100 leading-relaxed">
                       {m.content}
@@ -960,8 +960,8 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
                     }}
                     className="text-[10px] uppercase text-zinc-500 hover:text-amber-400 mb-0.5 px-1 text-left cursor-pointer"
                   >
-                    {m.sender_role === 'admin' ? 'ADMIN' : m.sender_id === deal.seller_id ? `${deal.seller?.username || 'seller'}(seller)` : m.sender_id === deal.buyer_id ? `${deal.buyer?.username || 'buyer'}(buyer)` : m.sender_role} â€¢ Offer Card
-                    {m.created_at ? ` â€¢ ${new Date(m.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}` : ''}
+                    {m.sender_role === 'admin' ? 'ADMIN' : m.sender_id === deal.seller_id ? `${deal.seller?.username || 'seller'}(seller)` : m.sender_id === deal.buyer_id ? `${deal.buyer?.username || 'buyer'}(buyer)` : m.sender_role} • Offer Card
+                    {m.created_at ? ` • ${new Date(m.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}` : ''}
                   </button>
                   <div className="max-w-[85%] sm:max-w-[65%] bg-zinc-950 border border-amber-400/40 rounded-2xl p-3.5 space-y-1.5">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-amber-400">
@@ -1012,7 +1012,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
                     className="text-[10px] uppercase text-zinc-500 hover:text-amber-400 mb-0.5 px-1 text-left cursor-pointer"
                   >
                   {m.sender_role === 'admin' ? 'ADMIN' : m.sender_id === deal.seller_id ? `${deal.seller?.username || 'seller'}(seller)` : m.sender_id === deal.buyer_id ? `${deal.buyer?.username || 'buyer'}(buyer)` : m.sender_role}
-                  {m.created_at ? ` â€¢ ${new Date(m.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}` : ''}
+                  {m.created_at ? ` • ${new Date(m.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}` : ''}
                 </button>
                 <div
                   className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed ${

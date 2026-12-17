@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useState, useCallback } from 'react';
 import { Check, X, ShieldAlert, MessageSquare, Trash2, IndianRupee } from 'lucide-react';
@@ -278,7 +278,7 @@ export default function AdminPanel({
                   </div>
                   <h4 className="font-bold text-white">{item.title}</h4>
                   <p className="text-sm text-emerald-400 font-bold">
-                    Asking: {'\u20B9'}{item.price.toLocaleString('en-IN')} â€¢ Level {item.account_level}
+                    Asking: {'\u20B9'}{item.price.toLocaleString('en-IN')} • Level {item.account_level}
                   </p>
                   {item.description && (
                     <p className="text-xs text-amber-300">{item.description}</p>
@@ -408,7 +408,7 @@ export default function AdminPanel({
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-bold uppercase px-2 py-0.5 rounded bg-zinc-800 text-amber-400">
-                        {deal.status.replace('_', ' ')} â€¢ Step {deal.escrow_step}/2
+                        {deal.status.replace('_', ' ')} • Step {deal.escrow_step}/2
                       </span>
                       {needsPaymentCheck && (
                         <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
@@ -423,8 +423,8 @@ export default function AdminPanel({
                       {deal.listing?.title} (UID: {deal.listing?.ff_uid})
                     </p>
                     <p className="text-xs text-zinc-400 mt-0.5">
-                      Offer: <strong className="text-white">{'\u20B9'}{deal.offer_amount.toLocaleString('en-IN')}</strong> â€¢
-                      Buyer Pays: <strong className="text-amber-400">{'\u20B9'}{deal.buyer_total.toLocaleString('en-IN')}</strong> â€¢
+                      Offer: <strong className="text-white">{'\u20B9'}{deal.offer_amount.toLocaleString('en-IN')}</strong> •
+                      Buyer Pays: <strong className="text-amber-400">{'\u20B9'}{deal.buyer_total.toLocaleString('en-IN')}</strong> •
                       Platform Fee: <strong className="text-emerald-400">{'\u20B9'}{deal.admin_commission.toLocaleString('en-IN')}</strong>
                     </p>
                   </div>
@@ -454,7 +454,7 @@ export default function AdminPanel({
               <div>
                 <span className="font-bold text-white">{l.title}</span>{' '}
                 <span className="text-zinc-400">
-                  (UID: {l.ff_uid} â€¢ {'\u20B9'}{l.price.toLocaleString('en-IN')} â€¢ {l.status.toUpperCase()})
+                  (UID: {l.ff_uid} • {'\u20B9'}{l.price.toLocaleString('en-IN')} • {l.status.toUpperCase()})
                 </span>
               </div>
               {l.status !== 'approved' && (
