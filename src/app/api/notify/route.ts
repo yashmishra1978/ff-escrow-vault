@@ -80,10 +80,10 @@ export async function POST(request: Request) {
           `[Admin Approval] New FF ID Submitted - UID ${listing.ff_uid} (Rs.${listing.price.toLocaleString('en-IN')})`,
           wrapEmail(
             'New Listing Awaiting Your Approval',
-            `<p>Seller <strong>${listing.seller?.username || 'User'}</strong> submitted a new Free Fire account:</p>
+            `<p>Seller <strong>${escapeHtml(listing.seller?.username || 'User')}</strong> submitted a new Free Fire account:</p>
              <ul>
                <li><strong>Title:</strong> ${escapeHtml(listing.title)}</li>
-               <li><strong>FF UID:</strong> ${listing.ff_uid}</li>
+               <li><strong>FF UID:</strong> ${escapeHtml(listing.ff_uid)}</li>
                <li><strong>Asking Price:</strong> Rs.${listing.price.toLocaleString('en-IN')}</li>
              </ul>
              <p>Open your Admin Panel to approve or reject this listing.</p>`,
@@ -110,9 +110,9 @@ export async function POST(request: Request) {
           wrapEmail(
             isApproved ? 'Listing Approved & Published' : 'Listing Rejected by Admin',
             isApproved
-              ? `<p>Great news! Your account <strong>${escapeHtml(listing.title)}</strong> (UID: ${listing.ff_uid}) is now live on the marketplace at <strong>Rs.${listing.price.toLocaleString('en-IN')}</strong>.</p>`
+              ? `<p>Great news! Your account <strong>${escapeHtml(listing.title)}</strong> (UID: ${escapeHtml(listing.ff_uid)}) is now live on the marketplace at <strong>Rs.${listing.price.toLocaleString('en-IN')}</strong>.</p>`
               : `<p>Your listing <strong>${escapeHtml(listing.title)}</strong> was not approved.</p>
-                 <p><strong>Reason:</strong> ${reason || 'Incomplete vault details or invalid UID.'}</p>`,
+                 <p><strong>Reason:</strong> ${escapeHtml(reason || 'Incomplete vault details or invalid UID.')}</p>`,
             siteUrl
           )
         );
@@ -204,7 +204,7 @@ export async function POST(request: Request) {
               wrapEmail(
                 'New Message in Your Deal Room',
                 `<p>You have a new message regarding <strong>${escapeHtml(deal.listing?.title)}</strong>:</p>
-                 <blockquote style="border-left:3px solid #facc15;padding-left:12px;color:#ffffff;">${(text || '').slice(0, 200)}</blockquote>`,
+                 <blockquote style="border-left:3px solid #facc15;padding-left:12px;color:#ffffff;">${escapeHtml((text || '').slice(0, 200))}</blockquote>`,
                 siteUrl
               )
             );
