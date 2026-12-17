@@ -77,7 +77,7 @@ export default function AdminPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadAdminData = useCallback(async () => {
-    const [{ data: allListings }, { data: allDeals }] = await Promise.all([
+    const [listingsRes, dealsRes] = await Promise.all([
       supabase
         .from('listings')
         .select('*, seller:profiles(id, username, avatar_url, role, created_at)')
@@ -90,8 +90,61 @@ export default function AdminPanel({
         .order('updated_at', { ascending: false }),
     ]);
 
-    if (allListings) setListings(allListings as Listing[]);
-    if (allDeals) setDeals(allDeals as Deal[]);
+    if (listingsRes.error) {
+      console.error('Admin listings fetch error:', listingsRes.error);
+    }
+    const loadedListings = (listingsRes.data as Listing[]) || [];
+    if (listingsRes.data) setListings(loadedListings);
+
+    if (!dealsRes.error && dealsRes.data) {
+      setDeals(dealsRes.data as Deal[]);
+      return;
+    }
+
+    if (dealsRes.error) {
+      console.error('Admin deals fetch error (joined):', dealsRes.error);
+    }
+
+    const rawDealsRes = await supabase
+      .from('deals')
+      .select('*')
+      .order('updated_at', { ascending: false });
+
+    if (rawDealsRes.error) {
+      console.error('Admin deals fetch error (raw):', rawDealsRes.error);
+      return;
+    }
+
+    const rawDeals = rawDealsRes.data || [];
+    const userIds = Array.from(
+      new Set(rawDeals.flatMap((d) => [d.buyer_id, d.seller_id]).filter(Boolean))
+    );
+
+    let profileMap = new Map<string, Record<string, unknown>>();
+    if (userIds.length > 0) {
+      const { data: profRows, error: profErr } = await supabase
+        .from('profiles')
+        .select('id, username, avatar_url, role, created_at')
+        .in('id', userIds);
+
+      if (profErr) {
+        console.error('Admin profiles fetch error:', profErr);
+      } else if (profRows) {
+        profileMap = new Map(
+          profRows.map((p) => [p.id, p] as [string, Record<string, unknown>])
+        );
+      }
+    }
+
+    const listingMap = new Map(loadedListings.map((l) => [l.id, l]));
+    const hydratedDeals = rawDeals.map((d) => ({
+      ...d,
+      listing: d.listing_id ? listingMap.get(d.listing_id) || undefined : undefined,
+      buyer: d.buyer_id ? profileMap.get(d.buyer_id) || undefined : undefined,
+      seller: d.seller_id ? profileMap.get(d.seller_id) || undefined : undefined,
+    }));
+
+    setDeals(hydratedDeals as Deal[]);
   }, [supabase]);
 
   useEffect(() => {
@@ -430,3 +483,4 @@ export default function AdminPanel({
     </div>
   );
 }
+
