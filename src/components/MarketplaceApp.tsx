@@ -104,6 +104,9 @@ const supabase = createClient();
   const [authPassword, setAuthPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [authStep, setAuthStep] = useState<'credentials' | 'otp'>('credentials');
+  const [authOtp, setAuthOtp] = useState('');
+  const [authInfo, setAuthInfo] = useState('');
 
   const loadData = useCallback(async () => {
     const {
@@ -223,14 +226,85 @@ const supabase = createClient();
 
       if (signUpData.session) {
         setShowAuthModal(false);
+        setAuthStep('credentials');
         setAuthEmail('');
         setAuthPassword('');
+        setAuthOtp('');
+        setAuthInfo('');
         await loadData();
+      } else if (
+        signUpData.user &&
+        Array.isArray(signUpData.user.identities) &&
+        signUpData.user.identities.length === 0
+      ) {
+        setAuthError('Incorrect password for this email. Please try again.');
       } else {
-        () => {};
+        setAuthStep('otp');
+        setAuthOtp('');
+        setAuthInfo('We sent a 6-digit verification code to ' + cleanEmail);
       }
     } catch (err: unknown) {
       setAuthError(err instanceof Error ? err.message : 'Login failed');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthInfo('');
+    const codeVal = authOtp.trim();
+    if (codeVal.length < 6) {
+      setAuthError('Please enter the 6-digit verification code.');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: authEmail.trim(),
+        token: codeVal,
+        type: 'signup',
+      });
+      if (error) {
+        setAuthError(error.message);
+        return;
+      }
+      if (data.session) {
+        setShowAuthModal(false);
+        setAuthStep('credentials');
+        setAuthEmail('');
+        setAuthPassword('');
+        setAuthOtp('');
+        setAuthInfo('');
+        await loadData();
+      } else {
+        setAuthStep('credentials');
+        setAuthInfo('Account verified! Please sign in with your email and password.');
+      }
+    } catch (err: unknown) {
+      setAuthError(err instanceof Error ? err.message : 'OTP verification failed');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    setAuthError('');
+    setAuthInfo('');
+    setAuthLoading(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: authEmail.trim(),
+      });
+      if (error) {
+        setAuthError(error.message);
+      } else {
+        setAuthInfo('New 6-digit code sent! Check your Gmail inbox or spam folder.');
+      }
+    } catch (err: unknown) {
+      setAuthError(err instanceof Error ? err.message : 'Failed to resend code');
     } finally {
       setAuthLoading(false);
     }
@@ -982,6 +1056,9 @@ const supabase = createClient();
               onClick={() => {
                 setShowAuthModal(false);
                 setAuthError('');
+                setAuthInfo('');
+                setAuthStep('credentials');
+                setAuthOtp('');
               }}
               className="absolute top-4 right-4 text-zinc-400 hover:text-white"
             >
@@ -997,7 +1074,63 @@ const supabase = createClient();
               Enter your email and password•new accounts are registered automatically.
             </p>
 
-            <form onSubmit={handleEmailPasswordAuth} className="space-y-3">
+            {authStep === 'otp' ? (
+              <form onSubmit={handleVerifyOtp} className="space-y-3">
+                {authInfo && (
+                  <p className="text-xs text-amber-300 bg-amber-400/10 border border-amber-400/25 rounded-xl px-3 py-2">
+                    {authInfo}
+                  </p>
+                )}
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                  placeholder="Enter 6-digit code"
+                  value={authOtp}
+                  onChange={(e) => setAuthOtp(e.target.value.replace(/[^0-9]/g, ''))}
+                  className="w-full bg-zinc-950 border border-amber-400/40 rounded-xl px-3.5 py-3 text-center text-lg font-bold tracking-[0.4em] text-white focus:outline-none focus:border-amber-400"
+                />
+                <button
+                  type="submit"
+                  disabled={authLoading}
+                  className="w-full bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-zinc-950 font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-1.5"
+                >
+                  {authLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" /> Verifying...
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-4 h-4" /> Verify &amp; Create Account
+                    </>
+                  )}
+                </button>
+                <div className="flex items-center justify-between pt-1 text-xs">
+                  <button
+                    type="button"
+                    disabled={authLoading}
+                    onClick={handleResendOtp}
+                    className="text-amber-400 hover:text-amber-300 font-medium"
+                  >
+                    Resend Code
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthStep('credentials');
+                      setAuthOtp('');
+                      setAuthError('');
+                      setAuthInfo('');
+                    }}
+                    className="text-zinc-400 hover:text-white"
+                  >
+                    Change Email
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleEmailPasswordAuth} className="space-y-3">
               <input
                 type="email"
                 required
@@ -1031,6 +1164,7 @@ const supabase = createClient();
                 )}
               </button>
             </form>
+            )}
 
             <div className="relative my-4 text-center">
               <div className="border-t border-zinc-800" />
