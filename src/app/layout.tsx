@@ -1,3 +1,4 @@
+import DownloadAppButton from '@/components/DownloadAppButton';
 import SplashIntro from '@/components/SplashIntro';
 import TrustFooter from '@/components/TrustFooter';
 import ProfileMenu from '@/components/ProfileMenu';
@@ -34,6 +35,7 @@ export default function RootLayout({
     <html lang="en" className="dark">
       <body className="vault-grid-bg bg-[#070709] text-zinc-100 antialiased selection:bg-amber-400 selection:text-zinc-950 min-h-screen flex flex-col">
         <SplashIntro />
+        <DownloadAppButton />
         <div className="flex-1 flex flex-col">{children}</div>
         <ProfileMenu />
         <TrustFooter /></body>
