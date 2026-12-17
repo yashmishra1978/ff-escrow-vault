@@ -104,7 +104,9 @@ const supabase = createClient();
   const [authPassword, setAuthPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
-  const [authStep, setAuthStep] = useState<'credentials' | 'otp'>('credentials');
+  const [authStep, setAuthStep] = useState<'credentials' | 'otp' | 'forgot' | 'reset'>('credentials');
+  const [authNewPassword, setAuthNewPassword] = useState('');
+  const [resetOtpVerified, setResetOtpVerified] = useState(false);
   const [authOtp, setAuthOtp] = useState('');
   const [authInfo, setAuthInfo] = useState('');
 
@@ -241,7 +243,7 @@ const supabase = createClient();
       } else {
         setAuthStep('otp');
         setAuthOtp('');
-        setAuthInfo('We sent a verification code to ' + cleanEmail);
+        setAuthInfo('We sent a verification code to ' + cleanEmail + '. Check your Inbox or Spam folder.');
       }
     } catch (err: unknown) {
       setAuthError(err instanceof Error ? err.message : 'Login failed');
@@ -305,6 +307,87 @@ const supabase = createClient();
       }
     } catch (err: unknown) {
       setAuthError(err instanceof Error ? err.message : 'Failed to resend code');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleSendResetCode = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setAuthError('');
+    setAuthInfo('');
+    const cleanEmail = authEmail.trim();
+    if (!cleanEmail) {
+      setAuthError('Please enter your email address.');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail);
+      if (error) {
+        setAuthError(error.message);
+        return;
+      }
+      setAuthStep('reset');
+      setAuthOtp('');
+      setAuthNewPassword('');
+      setResetOtpVerified(false);
+      setAuthInfo('Reset code sent to ' + cleanEmail + '. Check your Inbox or Spam folder.');
+    } catch (err: unknown) {
+      setAuthError(err instanceof Error ? err.message : 'Failed to send reset code');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleConfirmPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthInfo('');
+    const cleanEmail = authEmail.trim();
+    const codeVal = authOtp.trim();
+    if (!resetOtpVerified && codeVal.length < 6) {
+      setAuthError('Please enter the verification code from your email.');
+      return;
+    }
+    if (authNewPassword.length < 6) {
+      setAuthError('New password must be at least 6 characters.');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      if (!resetOtpVerified) {
+        const { error: otpError } = await supabase.auth.verifyOtp({
+          email: cleanEmail,
+          token: codeVal,
+          type: 'recovery',
+        });
+        if (otpError) {
+          setAuthError(otpError.message);
+          return;
+        }
+        setResetOtpVerified(true);
+      }
+
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: authNewPassword,
+      });
+      if (updateError) {
+        setAuthError(updateError.message);
+        return;
+      }
+
+      setShowAuthModal(false);
+      setAuthStep('credentials');
+      setAuthEmail('');
+      setAuthPassword('');
+      setAuthOtp('');
+      setAuthNewPassword('');
+      setResetOtpVerified(false);
+      setAuthInfo('');
+      await loadData();
+    } catch (err: unknown) {
+      setAuthError(err instanceof Error ? err.message : 'Password reset failed');
     } finally {
       setAuthLoading(false);
     }
@@ -1059,6 +1142,8 @@ const supabase = createClient();
                 setAuthInfo('');
                 setAuthStep('credentials');
                 setAuthOtp('');
+                setAuthNewPassword('');
+                setResetOtpVerified(false);
               }}
               className="absolute top-4 right-4 text-zinc-400 hover:text-white"
             >
@@ -1069,12 +1154,152 @@ const supabase = createClient();
               <BrandLogo compact />
             </div>
 
-            <h3 className="text-lg font-bold text-white mb-1">Sign In / Create Account</h3>
+            <h3 className="text-lg font-bold text-white mb-1">
+              {authStep === 'forgot'
+                ? 'Reset Password'
+                : authStep === 'reset'
+                  ? 'Set New Password'
+                  : authStep === 'otp'
+                    ? 'Verify Your Email'
+                    : 'Sign In / Create Account'}
+            </h3>
             <p className="text-xs text-zinc-400 mb-5">
-              Enter your email and password•new accounts are registered automatically.
+              {authStep === 'forgot'
+                ? 'Enter your account email to receive a password reset code.'
+                : authStep === 'reset'
+                  ? 'Enter the email code and choose a new password.'
+                  : authStep === 'otp'
+                    ? 'Enter the verification code sent to your email.'
+                    : 'Enter your email and password • new accounts are registered automatically.'}
             </p>
 
-            {authStep === 'otp' ? (
+            {authStep === 'forgot' ? (
+              <form onSubmit={handleSendResetCode} className="space-y-3">
+                <input
+                  type="email"
+                  required
+                  placeholder="Enter your registered email"
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+                />
+                <button
+                  type="submit"
+                  disabled={authLoading}
+                  className="w-full bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-zinc-950 font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-1.5"
+                >
+                  {authLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" /> Sending Code...
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-4 h-4" /> Send Reset Code
+                    </>
+                  )}
+                </button>
+                <p className="text-[11px] text-zinc-400 text-center">
+                  After sending, check your <span className="text-amber-300 font-medium">Inbox or Spam</span> folder.
+                </p>
+                <div className="flex justify-center pt-1 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthStep('credentials');
+                      setAuthError('');
+                      setAuthInfo('');
+                      setAuthOtp('');
+                      setAuthNewPassword('');
+                      setResetOtpVerified(false);
+                    }}
+                    className="text-zinc-400 hover:text-white"
+                  >
+                    Back to Login
+                  </button>
+                </div>
+              </form>
+            ) : authStep === 'reset' ? (
+              <form onSubmit={handleConfirmPasswordReset} className="space-y-3">
+                {authInfo && (
+                  <p className="text-xs text-amber-300 bg-amber-400/10 border border-amber-400/25 rounded-xl px-3 py-2">
+                    {authInfo}
+                  </p>
+                )}
+                {!resetOtpVerified ? (
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={8}
+                    required
+                    placeholder="Enter 8-digit reset code"
+                    value={authOtp}
+                    onChange={(e) => setAuthOtp(e.target.value.replace(/[^0-9]/g, ''))}
+                    className="w-full bg-zinc-950 border border-amber-400/40 rounded-xl px-3.5 py-3 text-center text-lg font-bold tracking-[0.25em] text-white focus:outline-none focus:border-amber-400"
+                  />
+                ) : (
+                  <p className="text-xs text-emerald-400 bg-emerald-400/10 border border-emerald-400/25 rounded-xl px-3 py-2">
+                    Code verified! Now enter a new password below.
+                  </p>
+                )}
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  placeholder="New password (min 6 characters)"
+                  value={authNewPassword}
+                  onChange={(e) => setAuthNewPassword(e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+                />
+                <button
+                  type="submit"
+                  disabled={authLoading}
+                  className="w-full bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-zinc-950 font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-1.5"
+                >
+                  {authLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" /> Updating...
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-4 h-4" /> {resetOtpVerified ? 'Save New Password' : 'Verify & Reset Password'}
+                    </>
+                  )}
+                </button>
+                {!resetOtpVerified && (
+                  <p className="text-[11px] text-zinc-400 text-center">
+                    Didn't see it? Check your <span className="text-amber-300 font-medium">Inbox or Spam</span> folder.
+                  </p>
+                )}
+                <div className="flex items-center justify-between pt-1 text-xs">
+                  {!resetOtpVerified ? (
+                    <button
+                      type="button"
+                      disabled={authLoading}
+                      onClick={() => handleSendResetCode()}
+                      className="text-amber-400 hover:text-amber-300 font-medium"
+                    >
+                      Resend Code
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthStep('credentials');
+                      setAuthOtp('');
+                      setAuthNewPassword('');
+                      setResetOtpVerified(false);
+                      setAuthError('');
+                      setAuthInfo('');
+                    }}
+                    className="text-zinc-400 hover:text-white"
+                  >
+                    Back to Login
+                  </button>
+                </div>
+              </form>
+            ) : authStep === 'otp' ? (
               <form onSubmit={handleVerifyOtp} className="space-y-3">
                 {authInfo && (
                   <p className="text-xs text-amber-300 bg-amber-400/10 border border-amber-400/25 rounded-xl px-3 py-2">
@@ -1091,6 +1316,9 @@ const supabase = createClient();
                   onChange={(e) => setAuthOtp(e.target.value.replace(/[^0-9]/g, ''))}
                   className="w-full bg-zinc-950 border border-amber-400/40 rounded-xl px-3.5 py-3 text-center text-lg font-bold tracking-[0.25em] text-white focus:outline-none focus:border-amber-400"
                 />
+                <p className="text-[11px] text-zinc-400 text-center">
+                  Didn't receive the code? Check your <span className="text-amber-300 font-medium">Inbox or Spam</span> folder.
+                </p>
                 <button
                   type="submit"
                   disabled={authLoading}
@@ -1148,7 +1376,23 @@ const supabase = createClient();
                 onChange={(e) => setAuthPassword(e.target.value)}
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
               />
-              <button
+              <div className="flex justify-end -mt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthStep('forgot');
+                      setAuthError('');
+                      setAuthInfo('');
+                      setAuthOtp('');
+                      setAuthNewPassword('');
+                      setResetOtpVerified(false);
+                    }}
+                    className="text-[11px] text-amber-400 hover:text-amber-300 font-medium"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+                <button
                 type="submit"
                 disabled={authLoading}
                 className="w-full bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-zinc-950 font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-1.5"
