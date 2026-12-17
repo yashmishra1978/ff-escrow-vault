@@ -453,13 +453,6 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
                     onChange={(e) => setPriv({ ...priv, instagram: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
                   />
-                  <input
-                    type="text"
-                    placeholder="Discord (Optional)"
-                    value={priv.discord || ''}
-                    onChange={(e) => setPriv({ ...priv, discord: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-white text-sm"
-                  />
                 </div>
               </div>
 
@@ -482,7 +475,6 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
                 <div>Phone: {priv.phone || 'Not set'}</div>
                 <div>UPI: {priv.upi_id || 'Not set'}</div>
                 <div>Instagram: {priv.instagram || 'Not set'}</div>
-                <div>Discord: {priv.discord || 'Not set'}</div>
               </div>
             </div>
           )
