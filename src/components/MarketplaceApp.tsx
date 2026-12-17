@@ -131,7 +131,7 @@ const supabase = createClient();
       } else {
         const cleanBase = user.email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '').slice(0, 10) || 'PLAYER';
         const fallbackHandle = `@${cleanBase.toUpperCase()}_${Math.floor(100 + Math.random() * 899)}`;
-        const { data: created } = await supabase
+        const { data: created, error: createProfErr } = await supabase
           .from('profiles')
           .upsert({
             id: user.id,
@@ -142,6 +142,7 @@ const supabase = createClient();
           })
           .select('id, username, avatar_url, role, created_at')
           .single();
+        if (createProfErr) console.error('Profile upsert error:', createProfErr);
 
         currentProfile = created ? ({ ...created, email: user.email } as Profile) : {
           id: user.id,
