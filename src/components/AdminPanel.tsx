@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { Check, X, ShieldAlert, MessageSquare, Trash2, IndianRupee } from 'lucide-react';
+import { Check, X, ShieldAlert, MessageSquare, Trash2, IndianRupee, Search, Copy, Image as ImageIcon, Receipt, Clock } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Deal, Listing, Profile } from '@/types/marketplace';
 
@@ -75,9 +75,13 @@ export default function AdminPanel({
   const [deals, setDeals] = useState<Deal[]>([]);
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [dealFilter, setDealFilter] = useState<'all' | 'verify' | 'step2' | 'pending' | 'completed' | 'cancelled'>('all');
+  const [dealSearch, setDealSearch] = useState('');
+  const [proofDealIds, setProofDealIds] = useState<Record<string, boolean>>({});
+  const [copiedUid, setCopiedUid] = useState<string | null>(null);
 
   const loadAdminData = useCallback(async () => {
-    const [listingsRes, dealsRes] = await Promise.all([
+    const [listingsRes, dealsRes, proofsRes] = await Promise.all([
       supabase
         .from('listings')
         .select('*, seller:profiles(id, username, avatar_url, role, created_at)')
@@ -88,7 +92,20 @@ export default function AdminPanel({
           '*, listing:listings(*), buyer:profiles!deals_buyer_id_fkey(id, username, avatar_url, role, created_at), seller:profiles!deals_seller_id_fkey(id, username, avatar_url, role, created_at)'
         )
         .order('updated_at', { ascending: false }),
+      supabase
+        .from('messages')
+        .select('deal_id, offer_meta')
+        .eq('msg_type', 'system')
+        .eq('offer_meta->>kind', 'payment_proof'),
     ]);
+
+    if (!proofsRes.error && proofsRes.data) {
+      const nextProofs: Record<string, boolean> = {};
+      for (const row of proofsRes.data as Array<{ deal_id?: string | null }>) {
+        if (row.deal_id) nextProofs[row.deal_id] = true;
+      }
+      setProofDealIds(nextProofs);
+    }
 
     if (listingsRes.error) {
       console.error('Admin listings fetch error:', listingsRes.error);
@@ -391,56 +408,278 @@ export default function AdminPanel({
         </button>
       </div>
 
-      <h3 className="text-lg font-bold text-white mb-4">All Escrow Deals ({deals.length})</h3>
-        {deals.length === 0 ? (
-          <p className="text-sm text-zinc-500">No escrow deals have been created yet.</p>
-        ) : (
-          <div className="space-y-3">
-            {deals.map((deal) => {
-              const needsPaymentCheck = deal.status === 'accepted' && deal.escrow_step === 1;
-              return (
-                <div
-                  key={deal.id}
-                  className={`bg-zinc-950 border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                    needsPaymentCheck ? 'border-amber-400/50' : 'border-zinc-800'
-                  }`}
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-bold uppercase px-2 py-0.5 rounded bg-zinc-800 text-amber-400">
-                        {deal.status.replace('_', ' ')} • Step {deal.escrow_step}/2
-                      </span>
-                      {needsPaymentCheck && (
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                          Payment Verification Step
-                        </span>
-                      )}
-                      <span className="text-xs text-zinc-400">
-                        {deal.buyer?.username} -&gt; {deal.seller?.username}
-                      </span>
-                    </div>
-                    <p className="text-sm font-semibold text-white mt-1">
-                      {deal.listing?.title} (UID: {deal.listing?.ff_uid})
-                    </p>
-                    <p className="text-xs text-zinc-400 mt-0.5">
-                      Offer: <strong className="text-white">{'\u20B9'}{deal.offer_amount.toLocaleString('en-IN')}</strong> •
-                      Buyer Pays: <strong className="text-amber-400">{'\u20B9'}{deal.buyer_total.toLocaleString('en-IN')}</strong> •
-                      Platform Fee: <strong className="text-emerald-400">{'\u20B9'}{deal.admin_commission.toLocaleString('en-IN')}</strong>
-                    </p>
-                  </div>
+      {(() => {
+        const formatAgo = (iso?: string) => {
+          if (!iso) return '';
+          const diffMin = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+          if (diffMin < 1) return 'Just now';
+          if (diffMin < 60) return `${diffMin}m ago`;
+          const diffHr = Math.floor(diffMin / 60);
+          if (diffHr < 24) return `${diffHr}h ago`;
+          return `${Math.floor(diffHr / 24)}d ago`;
+        };
 
+        const handleCopyUid = (uid: string) => {
+          navigator.clipboard?.writeText(uid).catch(() => {});
+          setCopiedUid(uid);
+          setTimeout(() => setCopiedUid((cur) => (cur === uid ? null : cur)), 1500);
+        };
+
+        const counts = {
+          all: deals.length,
+          verify: deals.filter((d) => d.status === 'accepted' && d.escrow_step === 1).length,
+          step2: deals.filter((d) => d.status === 'accepted' && d.escrow_step >= 2).length,
+          pending: deals.filter((d) => d.status === 'pending_offer' || d.status === 'countered').length,
+          completed: deals.filter((d) => d.status === 'completed').length,
+          cancelled: deals.filter((d) => d.status === 'cancelled').length,
+        };
+
+        const tabs: Array<{ key: typeof dealFilter; label: string; count: number }> = [
+          { key: 'all', label: 'All', count: counts.all },
+          { key: 'verify', label: 'Verify Payment', count: counts.verify },
+          { key: 'step2', label: 'Step 2 Active', count: counts.step2 },
+          { key: 'pending', label: 'Pending Offers', count: counts.pending },
+          { key: 'completed', label: 'Completed', count: counts.completed },
+          { key: 'cancelled', label: 'Cancelled', count: counts.cancelled },
+        ];
+
+        const q = dealSearch.trim().toLowerCase();
+        const filteredDeals = deals
+          .filter((d) => {
+            if (dealFilter === 'verify' && !(d.status === 'accepted' && d.escrow_step === 1)) return false;
+            if (dealFilter === 'step2' && !(d.status === 'accepted' && d.escrow_step >= 2)) return false;
+            if (dealFilter === 'pending' && !(d.status === 'pending_offer' || d.status === 'countered')) return false;
+            if (dealFilter === 'completed' && d.status !== 'completed') return false;
+            if (dealFilter === 'cancelled' && d.status !== 'cancelled') return false;
+            if (!q) return true;
+            const hay = [
+              d.id,
+              d.id.slice(0, 8),
+              d.listing?.ff_uid || '',
+              d.listing?.title || '',
+              d.buyer?.username || '',
+              d.seller?.username || '',
+            ]
+              .join(' ')
+              .toLowerCase();
+            return hay.includes(q);
+          })
+          .sort((a, b) => {
+            const rank = (d: Deal) => {
+              if (d.status === 'accepted' && d.escrow_step === 1 && proofDealIds[d.id]) return 0;
+              if (d.status === 'accepted' && d.escrow_step === 1) return 1;
+              if (d.status === 'accepted' && d.escrow_step >= 2) return 2;
+              if (d.status === 'pending_offer' || d.status === 'countered') return 3;
+              if (d.status === 'completed') return 4;
+              return 5;
+            };
+            const rDiff = rank(a) - rank(b);
+            if (rDiff !== 0) return rDiff;
+            return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+          });
+
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold text-white">
+                  All Escrow Deals ({filteredDeals.length}
+                  {filteredDeals.length !== deals.length ? ` of ${deals.length}` : ''})
+                </h3>
+                <p className="text-xs text-zinc-400">
+                  Action-needed deals stay at the top automatically.
+                </p>
+              </div>
+              <div className="relative w-full md:w-72">
+                <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={dealSearch}
+                  onChange={(e) => setDealSearch(e.target.value)}
+                  placeholder="Search UID, #Ref, @user, title..."
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-amber-400"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {tabs.map((tab) => {
+                const active = dealFilter === tab.key;
+                const highlightVerify = tab.key === 'verify' && tab.count > 0;
+                return (
                   <button
-                    onClick={() => onOpenDeal(deal.id)}
-                    className="bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5 self-start sm:self-center"
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setDealFilter(tab.key)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${
+                      active
+                        ? 'bg-amber-400 text-zinc-950 border-amber-400'
+                        : highlightVerify
+                          ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/35 hover:bg-emerald-500/20'
+                          : 'bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-600'
+                    }`}
                   >
-                    <MessageSquare className="w-4 h-4" />
-                    {needsPaymentCheck ? 'Verify Payment & Room' : 'Open Escrow Room'}
+                    <span>{tab.label}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] ${
+                        active ? 'bg-zinc-950/20 text-zinc-950' : 'bg-zinc-800 text-zinc-300'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
                   </button>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
+
+            {filteredDeals.length === 0 ? (
+              <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-6 text-center text-sm text-zinc-500">
+                No deals match this filter.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredDeals.map((deal) => {
+                  const needsPaymentCheck = deal.status === 'accepted' && deal.escrow_step === 1;
+                  const hasProof = Boolean(proofDealIds[deal.id]);
+                  const thumbUrl = Array.isArray(deal.listing?.images) && deal.listing.images.length > 0
+                    ? deal.listing.images[0]
+                    : '';
+                  const uid = deal.listing?.ff_uid || 'N/A';
+                  const shortRef = deal.id.slice(0, 8).toUpperCase();
+
+                  const borderClass =
+                    needsPaymentCheck && hasProof
+                      ? 'border-emerald-400/60 bg-emerald-500/[0.03]'
+                      : needsPaymentCheck
+                        ? 'border-amber-400/50 bg-zinc-950'
+                        : 'border-zinc-800 bg-zinc-950';
+
+                  return (
+                    <div
+                      key={deal.id}
+                      className={`border rounded-2xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 transition ${borderClass}`}
+                    >
+                      <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                        {/* ID Profile Thumbnail */}
+                        <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-xl overflow-hidden border border-zinc-800 bg-zinc-900 shrink-0 flex items-center justify-center">
+                          {thumbUrl ? (
+                            isVideoUrl(thumbUrl) ? (
+                              <video
+                                src={thumbUrl}
+                                className="w-full h-full object-cover"
+                                muted
+                                playsInline
+                              />
+                            ) : (
+                              <img
+                                src={thumbUrl}
+                                alt={deal.listing?.title || 'FF ID'}
+                                className="w-full h-full object-cover"
+                              />
+                            )
+                          ) : (
+                            <ImageIcon className="w-6 h-6 text-zinc-600" />
+                          )}
+                        </div>
+
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          {/* Badges Row */}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-md bg-zinc-800 text-amber-400">
+                              {deal.status.replace('_', ' ')} • Step {deal.escrow_step}/2
+                            </span>
+                            {needsPaymentCheck && (
+                              <span
+                                className={`text-[11px] font-bold px-2 py-0.5 rounded-md border inline-flex items-center gap-1 ${
+                                  hasProof
+                                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                                    : 'bg-amber-500/10 text-amber-300 border-amber-500/35'
+                                }`}
+                              >
+                                {hasProof ? (
+                                  <>
+                                    <Receipt className="w-3 h-3" /> Proof Uploaded
+                                  </>
+                                ) : (
+                                  <>
+                                    <Clock className="w-3 h-3" /> Awaiting Payment
+                                  </>
+                                )}
+                              </span>
+                            )}
+                            <span className="text-[11px] font-mono text-zinc-500">#{shortRef}</span>
+                            {deal.updated_at && (
+                              <span className="text-[11px] text-zinc-500">• {formatAgo(deal.updated_at)}</span>
+                            )}
+                          </div>
+
+                          {/* Title + UID Copy */}
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
+                            <p className="text-sm font-bold text-white truncate max-w-full sm:max-w-lg">
+                              {deal.listing?.title || 'Free Fire ID'}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyUid(uid)}
+                              title="Copy FF UID"
+                              className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-700 text-zinc-200 hover:border-amber-400 hover:text-amber-300 transition cursor-pointer shrink-0"
+                            >
+                              UID: {uid}
+                              {copiedUid === uid ? (
+                                <Check className="w-3 h-3 text-emerald-400" />
+                              ) : (
+                                <Copy className="w-3 h-3 text-zinc-400" />
+                              )}
+                            </button>
+                          </div>
+
+                          {/* Buyer -> Seller */}
+                          <p className="text-xs text-zinc-400">
+                            <span className="text-zinc-500">Buyer:</span>{' '}
+                            <span className="text-zinc-200 font-medium">{deal.buyer?.username || 'Buyer'}</span>
+                            <span className="mx-2 text-zinc-600">→</span>
+                            <span className="text-zinc-500">Seller:</span>{' '}
+                            <span className="text-zinc-200 font-medium">{deal.seller?.username || 'Seller'}</span>
+                          </p>
+
+                          {/* Amounts Row */}
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400">
+                            <span>
+                              Offer: <strong className="text-white">{'\u20B9'}{deal.offer_amount.toLocaleString('en-IN')}</strong>
+                            </span>
+                            <span>
+                              Buyer Pays: <strong className="text-amber-400">{'\u20B9'}{deal.buyer_total.toLocaleString('en-IN')}</strong>
+                            </span>
+                            <span>
+                              Net Payout: <strong className="text-sky-300">{'\u20B9'}{deal.seller_payout.toLocaleString('en-IN')}</strong>
+                            </span>
+                            <span>
+                              Platform Fee: <strong className="text-emerald-400">{'\u20B9'}{deal.admin_commission.toLocaleString('en-IN')}</strong>
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => onOpenDeal(deal.id)}
+                        className={`font-bold text-xs px-4 py-2.5 rounded-xl flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition ${
+                          needsPaymentCheck && hasProof
+                            ? 'bg-emerald-400 hover:bg-emerald-300 text-zinc-950'
+                            : 'bg-amber-400 hover:bg-amber-300 text-zinc-950'
+                        }`}
+                      >
+                        <MessageSquare className="w-4 h-4" />
+                        {needsPaymentCheck ? 'Verify Payment & Room' : 'Open Escrow Room'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        )}
+        );
+      })()}
       </div>
 
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
