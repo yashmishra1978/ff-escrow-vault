@@ -32,9 +32,18 @@ export default function EditListingModal({ listing, onClose, onSaved }: EditList
   const [error, setError] = useState<string | null>(null);
 
   const uploadToVault = async (file: File, folder: string) => {
-    const ext = file.name.split('.').pop() || 'png';
-    const filePath = `${folder}/${listing.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-    const { error: upErr } = await supabase.storage.from('vault-images').upload(filePath, file, { upsert: true });
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error('Please sign in again to upload images.');
+    const rawExt = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const safeExt = rawExt || 'png';
+    const safeFolder = folder.toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'media';
+    const filePath = `${user.id}/${safeFolder}-${listing.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${safeExt}`;
+    const { error: upErr } = await supabase.storage.from('vault-images').upload(filePath, file, {
+      upsert: false,
+      ...(file.type ? { contentType: file.type } : {}),
+    });
     if (upErr) throw upErr;
     const { data } = supabase.storage.from('vault-images').getPublicUrl(filePath);
     return data.publicUrl;
