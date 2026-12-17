@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "crypto";
 import nodemailer from "nodemailer";
 import { createClient } from "@supabase/supabase-js";
 
@@ -239,7 +240,12 @@ export async function POST(req: NextRequest) {
     const expectedSecret = cleanStr(process.env.NOTIFY_WEBHOOK_SECRET);
     const providedSecret = cleanStr(req.headers.get("x-webhook-secret"));
 
-    if (!expectedSecret || providedSecret !== expectedSecret) {
+    const isValidSecret =
+    expectedSecret.length > 0 &&
+    providedSecret.length > 0 &&
+    Buffer.byteLength(providedSecret, "utf8") === Buffer.byteLength(expectedSecret, "utf8") &&
+    timingSafeEqual(Buffer.from(providedSecret, "utf8"), Buffer.from(expectedSecret, "utf8"));
+  if (!isValidSecret) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 

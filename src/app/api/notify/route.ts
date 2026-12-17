@@ -8,14 +8,22 @@ const resend = process.env.RESEND_API_KEY
 
 const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || 'FF Escrow <onboarding@resend.dev>';
 
+function escapeHtml(val: unknown): string {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 function wrapEmail(title: string, bodyHtml: string, siteUrl: string) {
   return `
     <div style="background:#0c0c0e;color:#f4f4f5;font-family:Arial,sans-serif;padding:24px;border-radius:12px;max-width:560px;margin:auto;border:1px solid #27272a;">
       <div style="font-size:12px;letter-spacing:1.5px;color:#facc15;font-weight:bold;text-transform:uppercase;">FF ESCROW MARKETPLACE</div>
-      <h2 style="margin:10px 0 14px;color:#ffffff;font-size:20px;">${title}</h2>
+      <h2 style="margin:10px 0 14px;color:#ffffff;font-size:20px;">${escapeHtml(title)}</h2>
       <div style="color:#d4d4d8;font-size:14px;line-height:1.6;">${bodyHtml}</div>
       <div style="margin-top:22px;">
-        <a href="${siteUrl}" style="background:#facc15;color:#09090b;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:bold;font-size:14px;display:inline-block;">
+        <a href="${escapeHtml(/^https?:\/\//i.test(siteUrl) ? siteUrl : '#')}" style="background:#facc15;color:#09090b;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:bold;font-size:14px;display:inline-block;">
           Open Marketplace & Deal Room
         </a>
       </div>
@@ -74,7 +82,7 @@ export async function POST(request: Request) {
             'New Listing Awaiting Your Approval',
             `<p>Seller <strong>${listing.seller?.username || 'User'}</strong> submitted a new Free Fire account:</p>
              <ul>
-               <li><strong>Title:</strong> ${listing.title}</li>
+               <li><strong>Title:</strong> ${escapeHtml(listing.title)}</li>
                <li><strong>FF UID:</strong> ${listing.ff_uid}</li>
                <li><strong>Asking Price:</strong> Rs.${listing.price.toLocaleString('en-IN')}</li>
              </ul>
@@ -102,8 +110,8 @@ export async function POST(request: Request) {
           wrapEmail(
             isApproved ? 'Listing Approved & Published' : 'Listing Rejected by Admin',
             isApproved
-              ? `<p>Great news! Your account <strong>${listing.title}</strong> (UID: ${listing.ff_uid}) is now live on the marketplace at <strong>Rs.${listing.price.toLocaleString('en-IN')}</strong>.</p>`
-              : `<p>Your listing <strong>${listing.title}</strong> was not approved.</p>
+              ? `<p>Great news! Your account <strong>${escapeHtml(listing.title)}</strong> (UID: ${listing.ff_uid}) is now live on the marketplace at <strong>Rs.${listing.price.toLocaleString('en-IN')}</strong>.</p>`
+              : `<p>Your listing <strong>${escapeHtml(listing.title)}</strong> was not approved.</p>
                  <p><strong>Reason:</strong> ${reason || 'Incomplete vault details or invalid UID.'}</p>`,
             siteUrl
           )
@@ -129,7 +137,7 @@ export async function POST(request: Request) {
             `New Offer Rs.${deal.offer_amount.toLocaleString('en-IN')} on UID ${uid}`,
             wrapEmail(
               'You Received a New Offer!',
-              `<p>Buyer <strong>${deal.buyer?.username}</strong> placed an offer on <strong>${deal.listing?.title}</strong>:</p>
+              `<p>Buyer <strong>${escapeHtml(deal.buyer?.username)}</strong> placed an offer on <strong>${escapeHtml(deal.listing?.title)}</strong>:</p>
                <ul>
                  <li><strong>Offer Amount:</strong> Rs.${deal.offer_amount.toLocaleString('en-IN')}</li>
                  <li><strong>Admin Commission:</strong> -Rs.${(deal.offer_amount - deal.seller_payout).toLocaleString('en-IN')}</li>
@@ -149,7 +157,7 @@ export async function POST(request: Request) {
               `Counter Offer Rs.${deal.offer_amount.toLocaleString('en-IN')} - UID ${uid}`,
               wrapEmail(
                 'New Counter Offer in Deal Room',
-                `<p>The offer for <strong>${deal.listing?.title}</strong> has been updated to <strong>Rs.${deal.offer_amount.toLocaleString('en-IN')}</strong>.</p>
+                `<p>The offer for <strong>${escapeHtml(deal.listing?.title)}</strong> has been updated to <strong>Rs.${deal.offer_amount.toLocaleString('en-IN')}</strong>.</p>
                  <p>Buyer Total: <strong>Rs.${deal.buyer_total.toLocaleString('en-IN')}</strong> | Seller Payout: <strong>Rs.${deal.seller_payout.toLocaleString('en-IN')}</strong></p>`,
                 siteUrl
               )
@@ -163,7 +171,7 @@ export async function POST(request: Request) {
             `Offer ACCEPTED (Rs.${deal.offer_amount.toLocaleString('en-IN')}) - Step 1 Escrow Started`,
             wrapEmail(
               'Offer Accepted! Escrow Step 1 Active',
-              `<p>The deal for <strong>${deal.listing?.title}</strong> (UID: ${uid}) is locked at <strong>Rs.${deal.offer_amount.toLocaleString('en-IN')}</strong>.</p>
+              `<p>The deal for <strong>${escapeHtml(deal.listing?.title)}</strong> (UID: ${escapeHtml(uid)}) is locked at <strong>Rs.${deal.offer_amount.toLocaleString('en-IN')}</strong>.</p>
                <p><strong>Step 1 of 2 - Platform Binding Transfer:</strong> Open the Deal Room now to follow the binding email & OTP transfer checklist.</p>`,
               siteUrl
             )
@@ -180,8 +188,8 @@ export async function POST(request: Request) {
             wrapEmail(
               isComplete ? 'Escrow Completed & Finalized' : `Moved to Escrow Step ${deal.escrow_step} of 2`,
               isComplete
-                ? `<p>The transfer for <strong>${deal.listing?.title}</strong> is complete. Seller payout of <strong>Rs.${deal.seller_payout.toLocaleString('en-IN')}</strong> is cleared for release.</p>`
-                : `<p>Your deal for <strong>${deal.listing?.title}</strong> has advanced to <strong>Step ${deal.escrow_step} of 2</strong>. Open the Deal Room to view the next instructions.</p>`,
+                ? `<p>The transfer for <strong>${escapeHtml(deal.listing?.title)}</strong> is complete. Seller payout of <strong>Rs.${deal.seller_payout.toLocaleString('en-IN')}</strong> is cleared for release.</p>`
+                : `<p>Your deal for <strong>${escapeHtml(deal.listing?.title)}</strong> has advanced to <strong>Step ${deal.escrow_step} of 2</strong>. Open the Deal Room to view the next instructions.</p>`,
               siteUrl
             )
           );
@@ -195,7 +203,7 @@ export async function POST(request: Request) {
               `New Deal Room Message - UID ${uid}`,
               wrapEmail(
                 'New Message in Your Deal Room',
-                `<p>You have a new message regarding <strong>${deal.listing?.title}</strong>:</p>
+                `<p>You have a new message regarding <strong>${escapeHtml(deal.listing?.title)}</strong>:</p>
                  <blockquote style="border-left:3px solid #facc15;padding-left:12px;color:#ffffff;">${(text || '').slice(0, 200)}</blockquote>`,
                 siteUrl
               )
