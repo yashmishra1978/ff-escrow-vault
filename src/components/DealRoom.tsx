@@ -35,6 +35,10 @@ interface DealRoomProps {
 
 const ADMIN_UPI_ID = process.env.NEXT_PUBLIC_ADMIN_UPI_ID || 'yourupi@okaxis';
 
+function safeProofHttpUrl(url: unknown): string {
+  return typeof url === 'string' && /^https?:\/\//i.test(url.trim()) ? url.trim() : '';
+}
+
 export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps) {
   const supabase = createClient();
   const [deal, setDeal] = useState<Deal | null>(null);
@@ -46,6 +50,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
   const [profileOfferTarget, setProfileOfferTarget] = useState<{ listing: any; mode: 'buy' | 'offer' } | null>(null);
   const [currentUserProfile, setCurrentUserProfile] = useState<any>(null);
   const [proofFile, setProofFile] = useState<File | null>(null);
+  const [signedProofUrls, setSignedProofUrls] = useState<Record<string, string>>({});
   const [utrNumber, setUtrNumber] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -69,7 +74,41 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
     ]);
 
     if (dealData) setDeal(dealData as Deal);
-    if (msgData) setMessages(msgData as Message[]);
+    if (msgData) {
+      const rows = msgData as Message[];
+      const pathsToSign = Array.from(
+        new Set(
+          rows
+            .map((row) => {
+              const meta = row.offer_meta as Record<string, unknown> | null;
+              return meta?.kind === 'payment_proof' && typeof meta?.screenshot_path === 'string'
+                ? meta.screenshot_path.trim()
+                : '';
+            })
+            .filter(Boolean)
+        )
+      );
+
+      if (pathsToSign.length > 0) {
+        const signedEntries = await Promise.all(
+          pathsToSign.map(async (path) => {
+            const { data: signedData } = await supabase.storage
+              .from('payment-proofs')
+              .createSignedUrl(path, 3600);
+            return [path, signedData?.signedUrl || ''] as const;
+          })
+        );
+        const nextMap: Record<string, string> = {};
+        for (const [path, url] of signedEntries) {
+          if (url) nextMap[path] = url;
+        }
+        setSignedProofUrls(nextMap);
+      } else {
+        setSignedProofUrls({});
+      }
+
+      setMessages(rows);
+    }
   }, [dealId, supabase]);
 
   useEffect(() => {
@@ -142,7 +181,8 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
   });
   const latestProofMsg = paymentProofMsgs[paymentProofMsgs.length - 1];
   const latestProofMeta = (latestProofMsg?.offer_meta as Record<string, unknown> | null) || null;
-  const proofUrl = typeof latestProofMeta?.screenshot_url === 'string' ? latestProofMeta.screenshot_url : '';
+  const proofPath = typeof latestProofMeta?.screenshot_path === 'string' ? latestProofMeta.screenshot_path.trim() : '';
+  const proofUrl = (proofPath ? signedProofUrls[proofPath] : '') || safeProofHttpUrl(latestProofMeta?.screenshot_url);
   const proofUtr = typeof latestProofMeta?.utr === 'string' ? latestProofMeta.utr : '';
 
   const upiIntent = `upi://pay?pa=${encodeURIComponent(ADMIN_UPI_ID)}&pn=${encodeURIComponent(
@@ -298,19 +338,33 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
         fileToUpload = proofFile;
       }
 
-      const filePath = `payment-proofs/${deal.id}-${Date.now()}.jpg`;
+      const allowedMimes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+      const rawMime = (fileToUpload.type || proofFile.type || 'image/jpeg').toLowerCase();
+      if (!allowedMimes.has(rawMime)) {
+        throw new Error('Only JPG, PNG, WebP, or GIF screenshots are allowed.');
+      }
+      const ext =
+        rawMime === 'image/png'
+          ? 'png'
+          : rawMime === 'image/webp'
+            ? 'webp'
+            : rawMime === 'image/gif'
+              ? 'gif'
+              : 'jpg';
+
+      const filePath = `${deal.id}/${Date.now()}.${ext}`;
       const { error: uploadErr } = await supabase.storage
-        .from('vault-images')
+        .from('payment-proofs')
         .upload(filePath, fileToUpload, {
-          contentType: proofFile.type || 'image/jpeg',
+          contentType: rawMime,
+          upsert: false,
         });
 
       if (uploadErr) throw new Error(uploadErr.message);
 
-      const { data: pubData } = supabase.storage.from('vault-images').getPublicUrl(filePath);
       const cleanUtr = utrNumber.trim();
 
-      await supabase.from('messages').insert({
+      const { error: msgErr } = await supabase.from('messages').insert({
         deal_id: deal.id,
         sender_id: currentUser.id,
         sender_role: 'buyer',
@@ -320,11 +374,14 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
         }. Awaiting Admin payment verification.`,
         offer_meta: {
           kind: 'payment_proof',
-          screenshot_url: pubData.publicUrl,
+          screenshot_bucket: 'payment-proofs',
+          screenshot_path: filePath,
           utr: cleanUtr,
           amount: deal.buyer_total,
         },
       });
+
+      if (msgErr) throw new Error(msgErr.message);
 
       setProofFile(null);
       setUtrNumber('');
@@ -686,7 +743,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
                         </span>
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg,image/png,image/webp,image/gif"
                           onChange={(e) => setProofFile(e.target.files?.[0] || null)}
                           className="hidden"
                         />
@@ -879,7 +936,8 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
             const meta = (m.offer_meta as Record<string, unknown> | null) || null;
 
             if (m.msg_type === 'system') {
-              const msgScreenshot = typeof meta?.screenshot_url === 'string' ? meta.screenshot_url : '';
+              const msgProofPath = typeof meta?.screenshot_path === 'string' ? meta.screenshot_path.trim() : '';
+  const msgScreenshot = (msgProofPath ? signedProofUrls[msgProofPath] : '') || safeProofHttpUrl(meta?.screenshot_url);
               const isPaymentVerified =
                 meta?.kind === 'payment_verified' ||
                 m.content.includes('Escrow Payment Verified') ||
