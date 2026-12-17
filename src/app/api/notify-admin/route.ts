@@ -377,7 +377,7 @@ export async function POST(req: NextRequest) {
           highlightMessage: isAdminSender,
           summaryRows: [
             { label: "From", value: senderTag },
-            { label: "Seller", value: `${sellerName}(seller) - ${sellerEmail}` },
+            { label: "Seller", value: `${sellerName}(seller)` },
             { label: "Deal Ref", value: shortId(dealId) },
             { label: "Time", value: `${timeIST} IST` },
           ],
@@ -399,7 +399,7 @@ export async function POST(req: NextRequest) {
           highlightMessage: isAdminSender,
           summaryRows: [
             { label: "From", value: senderTag },
-            { label: "Buyer", value: `${buyerName}(buyer) - ${buyerEmail}` },
+            { label: "Buyer", value: `${buyerName}(buyer)` },
             { label: "Deal Ref", value: shortId(dealId) },
             { label: "Time", value: `${timeIST} IST` },
           ],
@@ -415,3 +415,4 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+

@@ -164,8 +164,8 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
     const clean = text.trim();
     if (!clean) return;
 
-    if (/(?:\+91[\s-]?)?[6-9]\d{9}/.test(clean) || /whatsapp|telegram/i.test(clean)) {
-      setError('Security Policy: Sharing phone numbers, WhatsApp, or Telegram contacts is prohibited.');
+    if (/(?:\+91[\s-]?)?[6-9]\d{9}/.test(clean) || /[^\s@]+@[^\s@]+\.[^\s@]+/.test(clean) || /whatsapp|telegram|insta|instagram|discord|gmail|email|snapchat|@\w+/i.test(clean)) {
+      setError('Security Policy: Sharing phone numbers, emails, or social media contacts is strictly prohibited.');
       return;
     }
 
@@ -1104,3 +1104,4 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
     </div>
   );
 }
+
