@@ -204,17 +204,28 @@ export default function TrustFooter() {
 
         const existingAdminNav = document.getElementById('nav-admin-complaints-btn');
         if (isAdmin) {
-          const badgeHtml =
-            pendingCount > 0
-              ? `<span style="padding:1px 6px;border-radius:9999px;background:#ef4444;color:#fff;font-size:11px;font-weight:700;">${pendingCount}</span>`
-              : '';
+          const safeCount = Math.max(0, Math.floor(Number(pendingCount) || 0));
+          const renderComplaintsBtn = (el: HTMLElement) => {
+            const label = document.createElement('span');
+            label.textContent = 'Complaints';
+            if (safeCount > 0) {
+              const badge = document.createElement('span');
+              badge.style.cssText =
+                'padding:1px 6px;border-radius:9999px;background:#ef4444;color:#fff;font-size:11px;font-weight:700;';
+              badge.textContent = String(safeCount);
+              el.replaceChildren(label, badge);
+            } else {
+              el.replaceChildren(label);
+            }
+          };
           if (!existingAdminNav) {
             const cBtn = document.createElement('button');
             cBtn.id = 'nav-admin-complaints-btn';
             cBtn.type = 'button';
+            cBtn.dataset.count = String(safeCount);
             cBtn.className =
               'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-500/15 border border-red-400/40 text-red-300 text-xs sm:text-sm font-semibold hover:bg-red-500/25 transition cursor-pointer';
-            cBtn.innerHTML = `<span>Complaints</span>${badgeHtml}`;
+            renderComplaintsBtn(cBtn);
             cBtn.addEventListener('click', (e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -222,9 +233,9 @@ export default function TrustFooter() {
             });
             const verifiedBtn = document.getElementById('nav-verified-deals-btn');
             (verifiedBtn || anchor).insertAdjacentElement('afterend', cBtn);
-          } else if (existingAdminNav.dataset.count !== String(pendingCount)) {
-            existingAdminNav.dataset.count = String(pendingCount);
-            existingAdminNav.innerHTML = `<span>Complaints</span>${badgeHtml}`;
+          } else if (existingAdminNav.dataset.count !== String(safeCount)) {
+            existingAdminNav.dataset.count = String(safeCount);
+            renderComplaintsBtn(existingAdminNav);
           }
         } else if (existingAdminNav) {
           existingAdminNav.remove();
