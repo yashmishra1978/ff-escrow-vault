@@ -132,7 +132,7 @@ export async function POST(request: Request) {
               `<p>Buyer <strong>${deal.buyer?.username}</strong> placed an offer on <strong>${deal.listing?.title}</strong>:</p>
                <ul>
                  <li><strong>Offer Amount:</strong> Rs.${deal.offer_amount.toLocaleString('en-IN')}</li>
-                 <li><strong>Admin Commission (6%):</strong> -Rs.${(deal.offer_amount - deal.seller_payout).toLocaleString('en-IN')}</li>
+                 <li><strong>Admin Commission:</strong> -Rs.${(deal.offer_amount - deal.seller_payout).toLocaleString('en-IN')}</li>
                  <li><strong>Your Net Payout:</strong> <span style="color:#22c55e;font-weight:bold;">Rs.${deal.seller_payout.toLocaleString('en-IN')}</span></li>
                </ul>
                <p>Open My Deals to Accept, Counter, or Chat in the Deal Room.</p>`,
@@ -150,7 +150,7 @@ export async function POST(request: Request) {
               wrapEmail(
                 'New Counter Offer in Deal Room',
                 `<p>The offer for <strong>${deal.listing?.title}</strong> has been updated to <strong>Rs.${deal.offer_amount.toLocaleString('en-IN')}</strong>.</p>
-                 <p>Buyer Total (+6%): <strong>Rs.${deal.buyer_total.toLocaleString('en-IN')}</strong> | Seller Payout (-6%): <strong>Rs.${deal.seller_payout.toLocaleString('en-IN')}</strong></p>`,
+                 <p>Buyer Total: <strong>Rs.${deal.buyer_total.toLocaleString('en-IN')}</strong> | Seller Payout: <strong>Rs.${deal.seller_payout.toLocaleString('en-IN')}</strong></p>`,
                 siteUrl
               )
             );

@@ -1,5 +1,6 @@
 'use client';
 
+import { getEscrowFeeRate } from '@/lib/escrowFee';
 import { useState } from 'react';
 import imageCompression from 'browser-image-compression';
 import {
@@ -43,7 +44,7 @@ export default function SellIdForm({ userProfile, onSuccess, onOpenTerms }: Sell
   const [submitted, setSubmitted] = useState(false);
 
   const numericPrice = Math.max(0, Number(price) || 0);
-  const sellerFee = Math.round(numericPrice * 0.06);
+  const sellerFee = Math.round(numericPrice * getEscrowFeeRate(numericPrice));
   const netPayout = Math.max(0, numericPrice - sellerFee);
   const minOfferAllowed = Math.ceil(numericPrice * 0.7);
 

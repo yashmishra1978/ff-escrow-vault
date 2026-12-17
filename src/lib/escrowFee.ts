@@ -1,6 +1,7 @@
 export function getEscrowFeeRate(amount: number): number {
-  if (amount <= 6000) return 0.07;
-  if (amount <= 15000) return 0.06;
+  const safe = Number.isFinite(amount) && amount > 0 ? amount : 0;
+  if (safe < 10000) return 0.07;
+  if (safe <= 30000) return 0.06;
   return 0.05;
 }
 
