@@ -241,7 +241,7 @@ const supabase = createClient();
       } else {
         setAuthStep('otp');
         setAuthOtp('');
-        setAuthInfo('We sent a 6-digit verification code to ' + cleanEmail);
+        setAuthInfo('We sent a verification code to ' + cleanEmail);
       }
     } catch (err: unknown) {
       setAuthError(err instanceof Error ? err.message : 'Login failed');
@@ -256,7 +256,7 @@ const supabase = createClient();
     setAuthInfo('');
     const codeVal = authOtp.trim();
     if (codeVal.length < 6) {
-      setAuthError('Please enter the 6-digit verification code.');
+      setAuthError('Please enter the verification code.');
       return;
     }
     setAuthLoading(true);
@@ -301,7 +301,7 @@ const supabase = createClient();
       if (error) {
         setAuthError(error.message);
       } else {
-        setAuthInfo('New 6-digit code sent! Check your Gmail inbox or spam folder.');
+        setAuthInfo('New verification code sent! Check your Gmail inbox or spam folder.');
       }
     } catch (err: unknown) {
       setAuthError(err instanceof Error ? err.message : 'Failed to resend code');
@@ -1084,12 +1084,12 @@ const supabase = createClient();
                 <input
                   type="text"
                   inputMode="numeric"
-                  maxLength={6}
+                  maxLength={8}
                   required
-                  placeholder="Enter 6-digit code"
+                  placeholder="Enter 8-digit code"
                   value={authOtp}
                   onChange={(e) => setAuthOtp(e.target.value.replace(/[^0-9]/g, ''))}
-                  className="w-full bg-zinc-950 border border-amber-400/40 rounded-xl px-3.5 py-3 text-center text-lg font-bold tracking-[0.4em] text-white focus:outline-none focus:border-amber-400"
+                  className="w-full bg-zinc-950 border border-amber-400/40 rounded-xl px-3.5 py-3 text-center text-lg font-bold tracking-[0.25em] text-white focus:outline-none focus:border-amber-400"
                 />
                 <button
                   type="submit"
