@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState, useCallback } from 'react';
 import { Shield, PlusCircle, MessageSquare, Search, LogIn, LogOut, CheckCircle, Clock, XCircle, Eye, X, Lock, Loader2, Play, UserCheck, Layers, Scale, AlertTriangle, ShoppingBag, Share2, Check } from 'lucide-react';
@@ -64,7 +64,7 @@ const supabase = createClient();
     try {
       if (typeof navigator !== 'undefined' && navigator.share && /Mobi|Android|iPhone/i.test(navigator.userAgent)) {
         await navigator.share({
-          title: `YashMishra FF Vault — ${item.title}`,
+          title: `YashMishra FF Vault â€” ${item.title}`,
           text: shareText,
           url: shareUrl,
         });
@@ -122,12 +122,12 @@ const supabase = createClient();
       const isAdminEmail = ADMIN_EMAILS.includes(user.email.toLowerCase());
       const { data: prof } = await supabase
         .from('profiles')
-        .select('*')
+        .select('id, username, avatar_url, role, created_at')
         .eq('id', user.id)
         .maybeSingle();
 
       if (prof) {
-        currentProfile = prof as Profile;
+        currentProfile = { ...prof, email: user.email } as Profile;
       } else {
         const cleanBase = user.email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '').slice(0, 10) || 'PLAYER';
         const fallbackHandle = `@${cleanBase.toUpperCase()}_${Math.floor(100 + Math.random() * 899)}`;
@@ -140,10 +140,10 @@ const supabase = createClient();
             avatar_url: '',
             role: isAdminEmail ? 'admin' : 'user',
           })
-          .select('*')
+          .select('id, username, avatar_url, role, created_at')
           .single();
 
-        currentProfile = (created as Profile) || {
+        currentProfile = created ? ({ ...created, email: user.email } as Profile) : {
           id: user.id,
           email: user.email,
           username: fallbackHandle,
@@ -159,7 +159,7 @@ const supabase = createClient();
 
     const { data: pubListings } = await supabase
       .from('listings')
-      .select('*, seller:profiles(*)')
+      .select('*, seller:profiles(id, username, avatar_url, role, created_at)')
       .in('status', ['approved', 'sold'])
       .order('created_at', { ascending: false });
 
@@ -175,7 +175,7 @@ const supabase = createClient();
         supabase
           .from('deals')
           .select(
-            '*, listing:listings(*), buyer:profiles!deals_buyer_id_fkey(*), seller:profiles!deals_seller_id_fkey(*)'
+            '*, listing:listings(*), buyer:profiles!deals_buyer_id_fkey(id, username, avatar_url, role, created_at), seller:profiles!deals_seller_id_fkey(id, username, avatar_url, role, created_at)'
           )
           .or(`buyer_id.eq.${currentProfile.id},seller_id.eq.${currentProfile.id}`)
           .order('updated_at', { ascending: false }),
@@ -611,13 +611,13 @@ const supabase = createClient();
                           <div>
                             <div className="flex items-center justify-between gap-2 mb-2">
                               <span className="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-400">
-                                {isBuyer ? 'Buying' : 'Selling'} • {d.status.replace('_', ' ')}
+                                {isBuyer ? 'Buying' : 'Selling'} â€¢ {d.status.replace('_', ' ')}
                               </span>
                               <span className="text-xs text-zinc-400">Step {d.escrow_step}/2</span>
                             </div>
                             <h3 className="font-bold text-white">{d.listing?.title}</h3>
                             <p className="text-xs text-zinc-400 mt-1">
-                              Price: <strong className="text-white">{'\u20B9'}{d.offer_amount.toLocaleString('en-IN')}</strong> •{' '}
+                              Price: <strong className="text-white">{'\u20B9'}{d.offer_amount.toLocaleString('en-IN')}</strong> â€¢{' '}
                               {isBuyer
                                 ? `Total Payable: \u20B9${d.buyer_total.toLocaleString('en-IN')}`
                                 : `Net Payout: \u20B9${d.seller_payout.toLocaleString('en-IN')}`}
@@ -651,7 +651,7 @@ const supabase = createClient();
                         <div>
                           <p className="font-bold text-white text-sm">{item.title}</p>
                           <p className="text-xs text-zinc-400 mt-0.5">
-                            UID: {item.ff_uid} • {'\u20B9'}{item.price.toLocaleString('en-IN')}
+                            UID: {item.ff_uid} â€¢ {'\u20B9'}{item.price.toLocaleString('en-IN')}
                           </p>
                           {item.status === 'rejected' && item.rejection_reason && (
                             <p className="text-xs text-rose-400 mt-1">Reason: {item.rejection_reason}</p>
@@ -707,7 +707,7 @@ const supabase = createClient();
 
                 <div className="space-y-2.5 max-w-xl relative z-10">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 bg-amber-400/10 border border-amber-400/30 px-3 py-1 rounded-full">
-                    <Shield className="w-3.5 h-3.5" /> Official Escrow Vault • Admin Verified
+                    <Shield className="w-3.5 h-3.5" /> Official Escrow Vault â€¢ Admin Verified
                   </span>
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                     Buy & Sell Verified Free Fire Accounts Safely
@@ -773,10 +773,10 @@ const supabase = createClient();
                     className="bg-zinc-950/90 text-zinc-200 text-xs font-medium px-3 py-2 rounded-xl border border-zinc-800 focus:border-amber-400/50 focus:outline-none cursor-pointer"
                   >
                     <option value="all">All Budgets</option>
-                    <option value="under_5k">Under ₹5,000</option>
-                    <option value="5k_15k">₹5,000 – ₹15,000</option>
-                    <option value="15k_30k">₹15,000 – ₹30,000</option>
-                    <option value="above_30k">Above ₹30,000</option>
+                    <option value="under_5k">Under â‚¹5,000</option>
+                    <option value="5k_15k">â‚¹5,000 â€“ â‚¹15,000</option>
+                    <option value="15k_30k">â‚¹15,000 â€“ â‚¹30,000</option>
+                    <option value="above_30k">Above â‚¹30,000</option>
                   </select>
 
                   <select
@@ -826,7 +826,7 @@ const supabase = createClient();
                 <div className="bg-zinc-900/75 backdrop-blur-md border border-zinc-800 rounded-2xl p-12 text-center">
                   <p className="text-zinc-300 font-semibold">No approved listings are live right now.</p>
                   <p className="text-xs text-zinc-500 mt-1">
-                    Click •Sell Your ID• to submit your Free Fire account for verification.
+                    Click â€¢Sell Your IDâ€¢ to submit your Free Fire account for verification.
                   </p>
                 </div>
               ) : (
@@ -869,7 +869,7 @@ const supabase = createClient();
                               </div>
                             )}
                             <span className="absolute top-3 left-3 bg-black/80 backdrop-blur-sm text-amber-400 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-amber-400/20">
-                              Lv. {item.account_level} • PROFILE
+                              Lv. {item.account_level} â€¢ PROFILE
                             </span>
                             <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
                               {profileIsVideo && (
@@ -1055,7 +1055,7 @@ const supabase = createClient();
                 </button>
               </div>
               <p className="text-xs text-zinc-400">
-                UID: {galleryListing.ff_uid} • Level {galleryListing.account_level} • Price:{' '}
+                UID: {galleryListing.ff_uid} â€¢ Level {galleryListing.account_level} â€¢ Price:{' '}
                 <strong className="text-emerald-400">{'\u20B9'}{galleryListing.price.toLocaleString('en-IN')}</strong>
               </p>
             </div>
@@ -1170,7 +1170,7 @@ const supabase = createClient();
                   ? 'Enter the email code and choose a new password.'
                   : authStep === 'otp'
                     ? 'Enter the verification code sent to your email.'
-                    : 'Enter your email and password • new accounts are registered automatically.'}
+                    : 'Enter your email and password â€¢ new accounts are registered automatically.'}
             </p>
 
             {authStep === 'forgot' ? (
@@ -1436,3 +1436,4 @@ const supabase = createClient();
 </div>
 );
 }
+

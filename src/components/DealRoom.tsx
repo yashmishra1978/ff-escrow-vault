@@ -57,7 +57,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
       supabase
         .from('deals')
         .select(
-          '*, listing:listings(*), buyer:profiles!deals_buyer_id_fkey(*), seller:profiles!deals_seller_id_fkey(*)'
+          '*, listing:listings(*), buyer:profiles!deals_buyer_id_fkey(id, username, avatar_url, role, created_at), seller:profiles!deals_seller_id_fkey(id, username, avatar_url, role, created_at)'
         )
         .eq('id', dealId)
         .single(),
@@ -1104,4 +1104,5 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
     </div>
   );
 }
+
 

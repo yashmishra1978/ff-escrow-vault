@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+﻿import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { createClient } from '@/lib/supabase/server';
 
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
     if (event === 'listing_submitted' && listingId) {
       const { data: listing } = await supabase
         .from('listings')
-        .select('*, seller:profiles(*)')
+        .select('*, seller:profiles(id, username, avatar_url, role, created_at)')
         .eq('id', listingId)
         .single();
 
@@ -88,7 +88,7 @@ export async function POST(request: Request) {
     if ((event === 'listing_approved' || event === 'listing_rejected') && listingId) {
       const { data: listing } = await supabase
         .from('listings')
-        .select('*, seller:profiles(*)')
+        .select('*, seller:profiles(id, username, avatar_url, role, created_at)')
         .eq('id', listingId)
         .single();
 
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
     if (dealId) {
       const { data: deal } = await supabase
         .from('deals')
-        .select('*, listing:listings(*), buyer:profiles!deals_buyer_id_fkey(*), seller:profiles!deals_seller_id_fkey(*)')
+        .select('*, listing:listings(*), buyer:profiles!deals_buyer_id_fkey(id, username, avatar_url, role, created_at), seller:profiles!deals_seller_id_fkey(id, username, avatar_url, role, created_at)')
         .eq('id', dealId)
         .single();
 
