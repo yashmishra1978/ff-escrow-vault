@@ -101,6 +101,74 @@ const supabase = createClient();
   const [activeDealId, setActiveDealId] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
+  // ff-pull-refresh-v1: Mobile & APK Pull-to-Refresh
+  const [pullDistance, setPullDistance] = useState(0);
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
+  const pullStartYRef = useRef<number | null>(null);
+  const pullDistRef = useRef(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const canPull = () =>
+      window.scrollY <= 0 &&
+      !activeDealId &&
+      !showAuthModal &&
+      !showTermsModal &&
+      !offerTarget &&
+      !editTarget &&
+      !galleryListing;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || !canPull() || isPullRefreshing) {
+        pullStartYRef.current = null;
+        return;
+      }
+      pullStartYRef.current = e.touches[0].clientY;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (pullStartYRef.current === null || isPullRefreshing) return;
+      if (window.scrollY > 0) {
+        pullStartYRef.current = null;
+        pullDistRef.current = 0;
+        setPullDistance(0);
+        return;
+      }
+      const delta = e.touches[0].clientY - pullStartYRef.current;
+      if (delta > 0) {
+        const damped = Math.min(90, Math.round(delta * 0.45));
+        pullDistRef.current = damped;
+        setPullDistance(damped);
+      } else {
+        pullDistRef.current = 0;
+        setPullDistance(0);
+      }
+    };
+
+    const onTouchEnd = () => {
+      if (pullStartYRef.current === null) return;
+      pullStartYRef.current = null;
+      if (pullDistRef.current >= 65) {
+        setIsPullRefreshing(true);
+        setPullDistance(56);
+        window.location.reload();
+      } else {
+        pullDistRef.current = 0;
+        setPullDistance(0);
+      }
+    };
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+
+    return () => {
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+    };
+  }, [activeDealId, showAuthModal, showTermsModal, offerTarget, editTarget, galleryListing, isPullRefreshing]);
   // ff-back-guard-v1: Prevent browser/APK Back button from closing app abruptly
   const isPoppingBackRef = useRef(false);
   const backStateRef = useRef({
@@ -1531,6 +1599,27 @@ const supabase = createClient();
                 {authError}
               </div>
             )}
+          </div>
+        </div>
+      )}
+      {/* Pull-to-Refresh Indicator */}
+      {(pullDistance > 8 || isPullRefreshing) && (
+        <div
+          className="fixed left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-transform duration-150"
+          style={{ top: `${Math.max(12, Math.min(pullDistance, 72))}px` }}
+        >
+          <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-zinc-900/95 border border-amber-400/40 shadow-lg text-xs font-bold text-amber-300 backdrop-blur-md">
+            <span
+              className={`inline-block w-3.5 h-3.5 rounded-full border-2 border-amber-400 border-t-transparent ${
+                isPullRefreshing ? 'animate-spin' : ''
+              }`}
+              style={!isPullRefreshing ? { transform: `rotate(${pullDistance * 4}deg)` } : undefined}
+            />
+            {isPullRefreshing
+              ? 'Refreshing...'
+              : pullDistance >= 65
+              ? 'Release to refresh'
+              : 'Pull to refresh'}
           </div>
         </div>
       )}
