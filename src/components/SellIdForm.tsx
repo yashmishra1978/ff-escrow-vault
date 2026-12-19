@@ -110,21 +110,28 @@ export default function SellIdForm({ userProfile, onSuccess, onOpenTerms }: Sell
       return pubUrl.publicUrl;
     } else {
       let fileToUpload: File | Blob = currentFile;
+      let finalExt = 'webp';
+      let finalContentType = 'image/webp';
       try {
         fileToUpload = await imageCompression(currentFile, {
-          maxSizeMB: 0.7,
-          maxWidthOrHeight: 1440,
+          maxSizeMB: 0.25,
+          maxWidthOrHeight: 1600,
+          initialQuality: 0.82,
+          fileType: 'image/webp',
           useWebWorker: false,
         });
       } catch {
         fileToUpload = currentFile;
+        finalExt = (currentFile.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+        finalContentType = currentFile.type || 'image/jpeg';
       }
 
-      const filePath = `${userProfile.id}/${Date.now()}-${indexTag}.jpg`;
+      const filePath = `${userProfile.id}/${Date.now()}-${indexTag}.${finalExt}`;
       const { error: uploadError } = await supabase.storage
         .from('vault-images')
         .upload(filePath, fileToUpload, {
-          contentType: currentFile.type || 'image/jpeg',
+          contentType: finalContentType,
+          cacheControl: '31536000',
         });
 
       if (uploadError) throw new Error(`Image upload failed: ${uploadError.message}`);

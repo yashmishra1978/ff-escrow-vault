@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import imageCompression from 'browser-image-compression';
 import { X, Upload, Trash2, Save, Loader2, Image as ImageIcon } from 'lucide-react';
 import { useMemo as useSupabaseMemo } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -38,13 +39,29 @@ export default function EditListingModal({ listing, onClose, onSaved }: EditList
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) throw new Error('Please sign in again to upload images.');
-    const rawExt = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const safeExt = rawExt || 'png';
+    let fileToUpload: File | Blob = file;
+    let safeExt = 'webp';
+    let finalContentType = 'image/webp';
+    try {
+      fileToUpload = await imageCompression(file, {
+        maxSizeMB: 0.25,
+        maxWidthOrHeight: 1600,
+        initialQuality: 0.82,
+        fileType: 'image/webp',
+        useWebWorker: false,
+      });
+    } catch {
+      fileToUpload = file;
+      const rawExt = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+      safeExt = rawExt || 'jpg';
+      finalContentType = file.type || 'image/jpeg';
+    }
     const safeFolder = folder.toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'media';
     const filePath = `${user.id}/${safeFolder}-${listing.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${safeExt}`;
-    const { error: upErr } = await supabase.storage.from('vault-images').upload(filePath, file, {
+    const { error: upErr } = await supabase.storage.from('vault-images').upload(filePath, fileToUpload, {
       upsert: false,
-      ...(file.type ? { contentType: file.type } : {}),
+      contentType: finalContentType,
+      cacheControl: '31536000',
     });
     if (upErr) throw upErr;
     const { data } = supabase.storage.from('vault-images').getPublicUrl(filePath);
