@@ -131,7 +131,7 @@ export async function GET() {
         .eq('status', 'pending'),
       dbClient
         .from('listings')
-        .select('id, title, uid, price, status, created_at')
+        .select('*')
         .order('created_at', { ascending: false })
         .limit(200),
     ]);
@@ -163,7 +163,14 @@ export async function GET() {
       },
       recentLogins,
       newestUsers,
-      listings: listingsRes.data || [],
+      listings: (listingsRes.data || []).map((row: Record<string, unknown>) => ({
+        id: String(row.id || ''),
+        title: String(row.title || row.caption || 'Untitled ID'),
+        uid: String(row.uid || row.game_uid || row.ff_uid || ''),
+        price: typeof row.price === 'number' ? row.price : Number(row.price) || 0,
+        status: String(row.status || 'available'),
+        created_at: typeof row.created_at === 'string' ? row.created_at : null,
+      })),
     });
   } catch (err) {
     console.error('Admin dashboard API error:', err);
