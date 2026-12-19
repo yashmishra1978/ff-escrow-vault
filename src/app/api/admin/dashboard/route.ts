@@ -3,62 +3,68 @@ import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 
-export async function GET() {
-  try {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+async function getAdminContext() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-    if (!supabaseUrl || !anonKey) {
-      return NextResponse.json({ error: 'Server configuration missing.' }, { status: 500 });
-    }
+  if (!supabaseUrl || !anonKey) {
+    return { error: NextResponse.json({ error: 'Server configuration missing.' }, { status: 500 }) };
+  }
 
-    const cookieStore = await cookies();
-    const supabase = createServerClient(supabaseUrl, anonKey, {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll() {},
+  const cookieStore = await cookies();
+  const supabase = createServerClient(supabaseUrl, anonKey, {
+    cookies: {
+      getAll() {
+        return cookieStore.getAll();
       },
-    });
+      setAll() {},
+    },
+  });
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
 
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized. Please log in.' }, { status: 401 });
-    }
+  if (authError || !user) {
+    return { error: NextResponse.json({ error: 'Unauthorized. Please log in.' }, { status: 401 }) };
+  }
 
-    // Verify admin access
-    let isAdmin = false;
-    const adminEmail = (process.env.ADMIN_NOTIFY_EMAIL || process.env.ADMIN_EMAIL || '').trim().toLowerCase();
-    if (adminEmail && user.email?.toLowerCase() === adminEmail) {
+  let isAdmin = false;
+  const adminEmail = (process.env.ADMIN_NOTIFY_EMAIL || process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  if (adminEmail && user.email?.toLowerCase() === adminEmail) {
+    isAdmin = true;
+  }
+
+  if (!isAdmin) {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (profile?.role === 'admin') {
       isAdmin = true;
     }
+  }
 
-    if (!isAdmin) {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .maybeSingle();
-      if (profile?.role === 'admin') {
-        isAdmin = true;
-      }
-    }
+  if (!isAdmin) {
+    return { error: NextResponse.json({ error: 'Access denied. Admin only.' }, { status: 403 }) };
+  }
 
-    if (!isAdmin) {
-      return NextResponse.json({ error: 'Access denied. Admin only.' }, { status: 403 });
-    }
+  const dbClient = serviceKey
+    ? createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
+    : supabase;
 
-    const dbClient = serviceKey
-      ? createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
-      : supabase;
+  return { dbClient, hasServiceKey: Boolean(serviceKey) };
+}
 
-    // Fetch profiles map for usernames
+export async function GET() {
+  try {
+    const ctx = await getAdminContext();
+    if ('error' in ctx) return ctx.error;
+    const { dbClient, hasServiceKey } = ctx;
+
     const { data: profilesData } = await dbClient
       .from('profiles')
       .select('id, username, role, created_at');
@@ -72,7 +78,6 @@ export async function GET() {
       });
     }
 
-    // Fetch auth users (includes last_sign_in_at) if service key is available
     let usersList: Array<{
       id: string;
       email: string;
@@ -83,7 +88,7 @@ export async function GET() {
     }> = [];
     let hasLoginTracking = false;
 
-    if (serviceKey) {
+    if (hasServiceKey) {
       const { data: authUsersData, error: listErr } = await dbClient.auth.admin.listUsers({
         page: 1,
         perPage: 200,
@@ -115,8 +120,7 @@ export async function GET() {
       }));
     }
 
-    // Quick counts
-    const [dealsRes, complaintsRes] = await Promise.all([
+    const [dealsRes, complaintsRes, listingsRes] = await Promise.all([
       dbClient
         .from('deals')
         .select('id', { count: 'exact', head: true })
@@ -125,6 +129,11 @@ export async function GET() {
         .from('customer_complaints')
         .select('id', { count: 'exact', head: true })
         .eq('status', 'pending'),
+      dbClient
+        .from('listings')
+        .select('id, title, uid, price, status, created_at')
+        .order('created_at', { ascending: false })
+        .limit(200),
     ]);
 
     const now = Date.now();
@@ -154,9 +163,47 @@ export async function GET() {
       },
       recentLogins,
       newestUsers,
+      listings: listingsRes.data || [],
     });
   } catch (err) {
     console.error('Admin dashboard API error:', err);
     return NextResponse.json({ error: 'Failed to load dashboard data.' }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    const ctx = await getAdminContext();
+    if ('error' in ctx) return ctx.error;
+    const { dbClient } = ctx;
+
+    const body = await req.json();
+    const listingId = typeof body?.listingId === 'string' ? body.listingId.trim() : '';
+    const rawPrice = Number(body?.price);
+
+    if (!listingId) {
+      return NextResponse.json({ error: 'Missing listing ID.' }, { status: 400 });
+    }
+    if (!Number.isFinite(rawPrice) || rawPrice <= 0) {
+      return NextResponse.json({ error: 'Please enter a valid price greater than 0.' }, { status: 400 });
+    }
+
+    const newPrice = Math.round(rawPrice);
+
+    const { data, error } = await dbClient
+      .from('listings')
+      .update({ price: newPrice })
+      .eq('id', listingId)
+      .select('id, price')
+      .single();
+
+    if (error) {
+      return NextResponse.json({ error: error.message || 'Failed to update price.' }, { status: 500 });
+    }
+
+    return NextResponse.json({ success: true, listing: data });
+  } catch (err) {
+    console.error('Admin price update error:', err);
+    return NextResponse.json({ error: 'Failed to update listing price.' }, { status: 500 });
   }
 }

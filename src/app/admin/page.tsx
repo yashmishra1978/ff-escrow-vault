@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { RefreshCw, ShieldCheck, Users, UserPlus, Activity, ArrowLeft, AlertTriangle } from 'lucide-react';
+import { RefreshCw, ShieldCheck, Users, UserPlus, Activity, ArrowLeft, AlertTriangle, Search, Check } from 'lucide-react';
 
 type DashboardUser = {
   id: string;
@@ -11,6 +11,15 @@ type DashboardUser = {
   role: string;
   created_at: string | null;
   last_sign_in_at: string | null;
+};
+
+type AdminListing = {
+  id: string;
+  title: string | null;
+  uid: string | null;
+  price: number | null;
+  status: string | null;
+  created_at: string | null;
 };
 
 type DashboardData = {
@@ -24,6 +33,7 @@ type DashboardData = {
   };
   recentLogins: DashboardUser[];
   newestUsers: DashboardUser[];
+  listings: AdminListing[];
 };
 
 function formatTime(iso: string | null) {
@@ -48,7 +58,13 @@ export default function AdminDashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<'logins' | 'new'>('logins');
+  const [tab, setTab] = useState<'logins' | 'new' | 'prices'>('logins');
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [priceError, setPriceError] = useState('');
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -61,6 +77,11 @@ export default function AdminDashboardPage() {
         setData(null);
       } else {
         setData(json);
+        const drafts: Record<string, string> = {};
+        for (const item of json.listings || []) {
+          drafts[item.id] = item.price != null ? String(item.price) : '';
+        }
+        setPriceDrafts(drafts);
       }
     } catch {
       setError('Network error while loading dashboard.');
@@ -73,7 +94,58 @@ export default function AdminDashboardPage() {
     loadDashboard();
   }, [loadDashboard]);
 
+  const handleSavePrice = async (listingId: string) => {
+    setPriceError('');
+    const draft = priceDrafts[listingId];
+    const numPrice = Number(draft);
+    if (!Number.isFinite(numPrice) || numPrice <= 0) {
+      setPriceError('Enter a valid price greater than 0.');
+      return;
+    }
+
+    setSavingId(listingId);
+    try {
+      const res = await fetch('/api/admin/dashboard', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ listingId, price: Math.round(numPrice) }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setPriceError(json.error || 'Failed to update price.');
+      } else {
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                listings: prev.listings.map((l) =>
+                  l.id === listingId ? { ...l, price: json.listing?.price ?? Math.round(numPrice) } : l
+                ),
+              }
+            : prev
+        );
+        setSavedId(listingId);
+        setTimeout(() => {
+          setSavedId((curr) => (curr === listingId ? null : curr));
+        }, 2000);
+      }
+    } catch {
+      setPriceError('Network error while saving price.');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
   const activeList = tab === 'logins' ? data?.recentLogins || [] : data?.newestUsers || [];
+  const filteredListings = (data?.listings || []).filter((item) => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (item.title || '').toLowerCase().includes(q) ||
+      (item.uid || '').toLowerCase().includes(q) ||
+      String(item.price || '').includes(q)
+    );
+  });
 
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100 px-3 py-4 sm:px-6 sm:py-6">
@@ -86,7 +158,7 @@ export default function AdminDashboardPage() {
             </div>
             <div>
               <h1 className="text-base sm:text-lg font-bold text-white leading-tight">Admin Dashboard</h1>
-              <p className="text-[11px] text-zinc-400">Live User & Login Activity</p>
+              <p className="text-[11px] text-zinc-400">Users, Logins & Price Manager</p>
             </div>
           </div>
 
@@ -165,7 +237,7 @@ export default function AdminDashboardPage() {
             )}
 
             {/* Tabs */}
-            <div className="grid grid-cols-2 gap-2 bg-zinc-900 p-1.5 rounded-2xl border border-zinc-800">
+            <div className="grid grid-cols-3 gap-1.5 bg-zinc-900 p-1.5 rounded-2xl border border-zinc-800">
               <button
                 type="button"
                 onClick={() => setTab('logins')}
@@ -173,7 +245,7 @@ export default function AdminDashboardPage() {
                   tab === 'logins' ? 'bg-amber-400 text-zinc-950' : 'text-zinc-400 hover:text-white'
                 }`}
               >
-                Recent Logins ({data.recentLogins.length})
+                Logins ({data.recentLogins.length})
               </button>
               <button
                 type="button"
@@ -184,44 +256,158 @@ export default function AdminDashboardPage() {
               >
                 New Users ({data.newestUsers.length})
               </button>
+              <button
+                type="button"
+                onClick={() => setTab('prices')}
+                className={`py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                  tab === 'prices' ? 'bg-amber-400 text-zinc-950' : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                Manage Prices ({data.listings.length})
+              </button>
             </div>
 
-            {/* User List */}
-            <div className="space-y-2">
-              {activeList.length === 0 ? (
-                <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-center text-xs text-zinc-400">
-                  No users found in this list yet.
+            {/* Manage Prices Tab */}
+            {tab === 'prices' ? (
+              <div className="space-y-3">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search by ID title, UID, or price..."
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/50"
+                  />
                 </div>
-              ) : (
-                activeList.map((u) => (
-                  <div
-                    key={u.id}
-                    className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5 flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-bold text-white truncate">@{u.username}</p>
-                        {u.role === 'admin' && (
-                          <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300">
-                            Admin
-                          </span>
-                        )}
-                      </div>
-                      {u.email && <p className="text-xs text-zinc-400 truncate mt-0.5">{u.email}</p>}
-                    </div>
 
-                    <div className="text-right shrink-0">
-                      <p className="text-[11px] font-semibold text-emerald-400">
-                        {tab === 'logins' ? formatTime(u.last_sign_in_at) : formatTime(u.created_at)}
-                      </p>
-                      <p className="text-[10px] text-zinc-500 mt-0.5">
-                        {tab === 'logins' ? 'Last Login' : 'Joined'}
-                      </p>
-                    </div>
+                {priceError && (
+                  <div className="bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl p-3 text-xs">
+                    {priceError}
                   </div>
-                ))
-              )}
-            </div>
+                )}
+
+                <div className="space-y-2.5">
+                  {filteredListings.length === 0 ? (
+                    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-center text-xs text-zinc-400">
+                      No listings match your search.
+                    </div>
+                  ) : (
+                    filteredListings.map((item) => {
+                      const isSaving = savingId === item.id;
+                      const isSaved = savedId === item.id;
+                      const draftVal = priceDrafts[item.id] ?? '';
+                      const isChanged = Number(draftVal) !== Number(item.price || 0);
+
+                      return (
+                        <div
+                          key={item.id}
+                          className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5 space-y-2.5"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-xs sm:text-sm font-bold text-white line-clamp-2">
+                                {item.title || 'Untitled ID'}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-zinc-400">
+                                {item.uid && <span>UID: {item.uid}</span>}
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                    item.status === 'sold'
+                                      ? 'bg-rose-500/15 text-rose-300'
+                                      : 'bg-emerald-500/15 text-emerald-300'
+                                  }`}
+                                >
+                                  {item.status || 'available'}
+                                </span>
+                              </div>
+                            </div>
+                            <span className="text-xs font-extrabold text-amber-400 shrink-0">
+                              ₹{(item.price || 0).toLocaleString('en-IN')}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <div className="relative flex-1">
+                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-zinc-400">
+                                ₹
+                              </span>
+                              <input
+                                type="number"
+                                min={1}
+                                step={1}
+                                value={draftVal}
+                                onChange={(e) =>
+                                  setPriceDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
+                                }
+                                className="w-full bg-zinc-950 border border-zinc-700 rounded-xl pl-7 pr-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-400"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              disabled={isSaving || !isChanged}
+                              onClick={() => handleSavePrice(item.id)}
+                              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 transition cursor-pointer disabled:opacity-50 ${
+                                isSaved
+                                  ? 'bg-emerald-500 text-zinc-950'
+                                  : 'bg-amber-400 hover:bg-amber-300 text-zinc-950'
+                              }`}
+                            >
+                              {isSaved ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5" /> Saved
+                                </>
+                              ) : isSaving ? (
+                                'Saving...'
+                              ) : (
+                                'Save Price'
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            ) : (
+              /* User List */
+              <div className="space-y-2">
+                {activeList.length === 0 ? (
+                  <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-center text-xs text-zinc-400">
+                    No users found in this list yet.
+                  </div>
+                ) : (
+                  activeList.map((u) => (
+                    <div
+                      key={u.id}
+                      className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-bold text-white truncate">@{u.username}</p>
+                          {u.role === 'admin' && (
+                            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300">
+                              Admin
+                            </span>
+                          )}
+                        </div>
+                        {u.email && <p className="text-xs text-zinc-400 truncate mt-0.5">{u.email}</p>}
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <p className="text-[11px] font-semibold text-emerald-400">
+                          {tab === 'logins' ? formatTime(u.last_sign_in_at) : formatTime(u.created_at)}
+                        </p>
+                        <p className="text-[10px] text-zinc-500 mt-0.5">
+                          {tab === 'logins' ? 'Last Login' : 'Joined'}
+                        </p>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
           </>
         )}
 
