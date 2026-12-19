@@ -343,7 +343,21 @@ export default function TrustFooter() {
   }
 
   async function handleDeleteProof(id: string) {
-    await supabase.from('deal_proofs').delete().eq('id', id);
+    setProofNotice(null);
+    const { data, error } = await supabase
+      .from('deal_proofs')
+      .delete()
+      .eq('id', id)
+      .select('id');
+    if (error) {
+      setProofNotice('Delete error: ' + error.message);
+      return;
+    }
+    if (!data || data.length === 0) {
+      setProofNotice('Delete blocked (0 rows deleted). Please sign out and sign in again as Admin.');
+      return;
+    }
+    setProofNotice('Verified deal deleted.');
     await loadProofs();
   }
 
