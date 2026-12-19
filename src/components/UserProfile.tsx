@@ -2,7 +2,7 @@
 import EditListingModal from './EditListingModal';
 
 import React, { useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { createClient } from '@/lib/supabase/client';
 
 interface UserProfileProps {
   onSelectListingOffer?: (item: any, mode: 'buy' | 'offer') => void;
@@ -40,6 +40,7 @@ interface ListingItem {
 const ADMIN_EMAIL = 'yashmishrabolte@gmail.com';
 
 export default function UserProfile({ profileId, username, isOwnProfile = false, onSelectListingOffer, currentUserId }: UserProfileProps) {
+  const supabase = React.useMemo(() => createClient(), []);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -274,9 +275,25 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
       );
       if (privErr) throw privErr;
 
+      const cleanUser = (pub.username || '').trim();
+      const profilePatch: Record<string, string> = {};
+      if (cleanUser) {
+        profilePatch.username = cleanUser.startsWith('@') ? cleanUser : `@${cleanUser}`;
+      }
+      if (pub.avatar_url) {
+        profilePatch.avatar_url = pub.avatar_url;
+      }
+      if (Object.keys(profilePatch).length > 0) {
+        const { error: mainProfErr } = await supabase
+          .from('profiles')
+          .update(profilePatch)
+          .eq('id', saveId);
+        if (mainProfErr) throw mainProfErr;
+      }
+
       setNotice('User details saved.');
-    } catch {
-      setNotice('Failed to save details. Please try again.');
+    } catch (err: unknown) {
+      setNotice(err instanceof Error ? 'Save error: ' + err.message : 'Failed to save details. Please try again.');
     } finally {
       setSaving(false);
     }
