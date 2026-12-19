@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { createClient } from '@/lib/supabase/client';
 
 const ADMIN_EMAIL = 'yashmishrabolte@gmail.com';
 
@@ -72,6 +72,7 @@ function getStatusBadgeClass(status: string): string {
 }
 
 export default function TrustFooter() {
+  const supabase = React.useMemo(() => createClient(), []);
   const [modal, setModal] = useState<'proofs' | 'complaint' | 'admin_complaints' | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -342,6 +343,47 @@ export default function TrustFooter() {
     setUploading(false);
   }
 
+    const [ssBusyId, setSsBusyId] = useState<string | null>(null);
+
+  async function handleCardPaymentSsUpload(
+    proofId: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !isAdmin) return;
+    setSsBusyId(proofId);
+    setProofNotice(null);
+    try {
+      const rawExt = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const safeExt = rawExt || 'jpg';
+      const ownerFolder = userId || 'admin';
+      const filePath = `${ownerFolder}/verified-ss-${proofId}-${Date.now()}.${safeExt}`;
+      const { error: upErr } = await supabase.storage
+        .from('vault-images')
+        .upload(filePath, file, {
+          upsert: false,
+          ...(file.type ? { contentType: file.type } : {}),
+        });
+      if (upErr) throw upErr;
+
+      const { data: pubData } = supabase.storage.from('vault-images').getPublicUrl(filePath);
+      const { error: updErr } = await supabase
+        .from('deal_proofs')
+        .update({ payment_ss_url: pubData.publicUrl })
+        .eq('id', proofId);
+      if (updErr) throw updErr;
+
+      setProofNotice('Payment proof screenshot attached to card!');
+      await loadProofs();
+    } catch (err: unknown) {
+      setProofNotice(
+        'Payment SS error: ' + (err instanceof Error ? err.message : 'Upload failed.')
+      );
+    } finally {
+      setSsBusyId(null);
+    }
+  }
   async function handleDeleteProof(id: string) {
     setProofNotice(null);
     const { data, error } = await supabase
@@ -707,13 +749,29 @@ export default function TrustFooter() {
                             ✓ Admin Verified Deal
                           </span>
                           {isAdmin ? (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteProof(item.id)}
-                              className="text-xs text-red-400 hover:underline cursor-pointer"
-                            >
-                              Delete
-                            </button>
+                            <div className="flex items-center gap-3">
+                              <label className="text-xs font-semibold text-amber-300 hover:text-amber-200 cursor-pointer">
+                                {ssBusyId === item.id
+                                  ? 'Uploading...'
+                                  : item.payment_ss_url
+                                    ? 'Change SS'
+                                    : '+ Payment SS'}
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  disabled={ssBusyId === item.id}
+                                  onChange={(e) => handleCardPaymentSsUpload(item.id, e)}
+                                  className="hidden"
+                                />
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteProof(item.id)}
+                                className="text-xs text-red-400 hover:underline cursor-pointer"
+                              >
+                                Delete
+                              </button>
+                            </div>
                           ) : null}
                         </div>
                       </div>
