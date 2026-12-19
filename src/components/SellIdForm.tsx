@@ -93,18 +93,48 @@ export default function SellIdForm({ userProfile, onSuccess, onOpenTerms }: Sell
   const uploadSingleMedia = async (currentFile: File, indexTag: string): Promise<string> => {
     const isVideo = currentFile.type.startsWith('video/');
 
+    const uploadWithRetry = async (
+      filePath: string,
+      payload: File | Blob,
+      contentType: string
+    ) => {
+      let lastErr: unknown = null;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          const { error: uploadError } = await supabase.storage
+            .from('vault-images')
+            .upload(filePath, payload, {
+              contentType,
+              cacheControl: '31536000',
+              upsert: true,
+            });
+          if (!uploadError) return;
+          lastErr = uploadError;
+        } catch (err) {
+          lastErr = err;
+        }
+        if (attempt < 3) {
+          await new Promise((r) => setTimeout(r, attempt * 800));
+        }
+      }
+      const msg =
+        lastErr && typeof lastErr === 'object' && 'message' in lastErr
+          ? String((lastErr as { message: unknown }).message)
+          : 'Network error during upload';
+      throw new Error(msg);
+    };
+
     if (isVideo) {
       const rawExt = currentFile.name.split('.').pop()?.toLowerCase() || 'mp4';
       const safeExt = ['mp4', 'webm', 'mov', 'm4v', 'ogg'].includes(rawExt) ? rawExt : 'mp4';
       const filePath = `${userProfile.id}/${Date.now()}-${indexTag}.${safeExt}`;
 
-      const { error: uploadError } = await supabase.storage
-        .from('vault-images')
-        .upload(filePath, currentFile, {
-          contentType: currentFile.type || 'video/mp4',
-        });
-
-      if (uploadError) throw new Error(`Video upload failed: ${uploadError.message}`);
+      try {
+        await uploadWithRetry(filePath, currentFile, currentFile.type || 'video/mp4');
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Upload failed';
+        throw new Error(`Video upload failed: ${msg}`);
+      }
 
       const { data: pubUrl } = supabase.storage.from('vault-images').getPublicUrl(filePath);
       return pubUrl.publicUrl;
@@ -122,19 +152,19 @@ export default function SellIdForm({ userProfile, onSuccess, onOpenTerms }: Sell
         });
       } catch {
         fileToUpload = currentFile;
-        finalExt = (currentFile.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+        finalExt =
+          (currentFile.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') ||
+          'jpg';
         finalContentType = currentFile.type || 'image/jpeg';
       }
 
       const filePath = `${userProfile.id}/${Date.now()}-${indexTag}.${finalExt}`;
-      const { error: uploadError } = await supabase.storage
-        .from('vault-images')
-        .upload(filePath, fileToUpload, {
-          contentType: finalContentType,
-          cacheControl: '31536000',
-        });
-
-      if (uploadError) throw new Error(`Image upload failed: ${uploadError.message}`);
+      try {
+        await uploadWithRetry(filePath, fileToUpload, finalContentType);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Upload failed';
+        throw new Error(`Image upload failed: ${msg}`);
+      }
 
       const { data: pubUrl } = supabase.storage.from('vault-images').getPublicUrl(filePath);
       return pubUrl.publicUrl;
