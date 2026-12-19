@@ -23,10 +23,16 @@ const STATUS_OPTIONS = ['Pending', 'In Review', 'Resolved', 'Rejected'] as const
 
 interface DealProof {
   id: string;
+  deal_id?: string | null;
   title: string;
   amount: number | null;
   description: string | null;
   image_url: string | null;
+  payment_ss_url?: string | null;
+  buyer_rating?: number | null;
+  buyer_feedback?: string | null;
+  seller_rating?: number | null;
+  seller_feedback?: string | null;
   created_at: string;
 }
 
@@ -587,36 +593,119 @@ export default function TrustFooter() {
               <div className="text-sm text-zinc-400 py-6 text-center">No verified deals uploaded yet.</div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {proofs.map((item) => (
-                  <div key={item.id} className="rounded-xl bg-zinc-900 border border-zinc-800 overflow-hidden flex flex-col">
-                    {item.image_url ? (
-                      <img src={item.image_url} alt={item.title} className="w-full h-48 object-cover bg-black" />
-                    ) : null}
-                    <div className="p-3 space-y-1 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-sm">{item.title}</span>
-                        {item.amount ? (
-                          <span className="text-xs font-bold text-emerald-400">
-                            ₹{Number(item.amount).toLocaleString('en-IN')}
+                {proofs.map((item) => {
+                  const renderStars = (n?: number | null) =>
+                    n && n > 0 ? '★'.repeat(Math.min(5, n)) + '☆'.repeat(Math.max(0, 5 - n)) : '';
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-xl bg-zinc-900 border border-zinc-800 overflow-hidden flex flex-col"
+                    >
+                      {item.image_url || item.payment_ss_url ? (
+                        <div
+                          className={`grid ${
+                            item.image_url && item.payment_ss_url ? 'grid-cols-2 gap-0.5 bg-zinc-800' : 'grid-cols-1'
+                          }`}
+                        >
+                          {item.image_url ? (
+                            <div className="relative bg-black">
+                              <img
+                                src={item.image_url}
+                                alt={item.title}
+                                className="w-full h-44 object-cover"
+                              />
+                              <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded bg-black/75 text-[10px] font-bold text-zinc-200">
+                                ID Profile
+                              </span>
+                            </div>
+                          ) : null}
+                          {item.payment_ss_url ? (
+                            <a
+                              href={item.payment_ss_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="relative bg-black block group"
+                              title="Open Payment Proof Screenshot"
+                            >
+                              <img
+                                src={item.payment_ss_url}
+                                alt="Payment Proof"
+                                className="w-full h-44 object-cover group-hover:opacity-90 transition"
+                              />
+                              <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded bg-emerald-500/90 text-[10px] font-bold text-zinc-950">
+                                Payment Proof ↗
+                              </span>
+                            </a>
+                          ) : null}
+                        </div>
+                      ) : null}
+
+                      <div className="p-3.5 space-y-2 flex-1 flex flex-col">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-semibold text-sm text-white leading-snug">
+                            {item.title}
                           </span>
+                          {item.amount ? (
+                            <span className="text-xs font-bold text-emerald-400 shrink-0">
+                              ₹{Number(item.amount).toLocaleString('en-IN')}
+                            </span>
+                          ) : null}
+                        </div>
+
+                        {item.description ? (
+                          <p className="text-[11px] text-zinc-400 leading-relaxed">{item.description}</p>
                         ) : null}
-                      </div>
-                      {item.description ? <p className="text-xs text-zinc-400">{item.description}</p> : null}
-                      <div className="flex items-center justify-between pt-2">
-                        <span className="text-[11px] text-emerald-400">✓ Admin Verified Deal</span>
-                        {isAdmin ? (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteProof(item.id)}
-                            className="text-xs text-red-400 hover:underline cursor-pointer"
-                          >
-                            Delete
-                          </button>
+
+                        {item.buyer_rating || item.buyer_feedback ? (
+                          <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-2.5 space-y-0.5">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-bold text-emerald-300">Buyer Review</span>
+                              {item.buyer_rating ? (
+                                <span className="text-amber-400 tracking-tight">
+                                  {renderStars(item.buyer_rating)}
+                                </span>
+                              ) : null}
+                            </div>
+                            {item.buyer_feedback ? (
+                              <p className="text-xs text-zinc-200">“{item.buyer_feedback}”</p>
+                            ) : null}
+                          </div>
                         ) : null}
+
+                        {item.seller_rating || item.seller_feedback ? (
+                          <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-2.5 space-y-0.5">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-bold text-sky-300">Seller Review</span>
+                              {item.seller_rating ? (
+                                <span className="text-amber-400 tracking-tight">
+                                  {renderStars(item.seller_rating)}
+                                </span>
+                              ) : null}
+                            </div>
+                            {item.seller_feedback ? (
+                              <p className="text-xs text-zinc-200">“{item.seller_feedback}”</p>
+                            ) : null}
+                          </div>
+                        ) : null}
+
+                        <div className="flex items-center justify-between pt-2 mt-auto border-t border-zinc-800/80">
+                          <span className="text-[11px] text-emerald-400 font-semibold">
+                            ✓ Admin Verified Deal
+                          </span>
+                          {isAdmin ? (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteProof(item.id)}
+                              className="text-xs text-red-400 hover:underline cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          ) : null}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

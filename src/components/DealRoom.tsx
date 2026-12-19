@@ -23,6 +23,8 @@ import {
   Loader2,
   Receipt,
   ExternalLink,
+  Star,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Deal, Message, Profile } from '@/types/marketplace';
@@ -54,6 +56,96 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
   const [utrNumber, setUtrNumber] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [fbRating, setFbRating] = useState<number>(5);
+  const [fbText, setFbText] = useState('');
+  const [fbBusy, setFbBusy] = useState(false);
+  const [fbNotice, setFbNotice] = useState<string | null>(null);
+  const [fbDone, setFbDone] = useState(false);
+  const [verifiedSsUrl, setVerifiedSsUrl] = useState<string | null>(null);
+  const [ssUploading, setSsUploading] = useState(false);
+  const [ssNotice, setSsNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!deal || deal.status !== 'completed' || currentUser.role !== 'admin') return;
+    let active = true;
+    supabase
+      .from('deal_proofs')
+      .select('payment_ss_url')
+      .eq('deal_id', deal.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active && data?.payment_ss_url) {
+          setVerifiedSsUrl(String(data.payment_ss_url));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [deal?.id, deal?.status, currentUser.role, supabase]);
+
+  const handleSubmitDealFeedback = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deal || fbBusy) return;
+    setFbBusy(true);
+    setFbNotice(null);
+    try {
+      const { error: rpcErr } = await supabase.rpc('submit_deal_feedback', {
+        p_deal_id: deal.id,
+        p_rating: fbRating,
+        p_feedback: fbText.trim(),
+      });
+      if (rpcErr) throw rpcErr;
+      setFbDone(true);
+      setFbText('');
+      setFbNotice('Thank you! Your review is now live on Verified Deals.');
+      await loadDealAndMessages();
+    } catch (err: unknown) {
+      setFbNotice(err instanceof Error ? err.message : 'Could not submit feedback.');
+    } finally {
+      setFbBusy(false);
+    }
+  };
+
+  const handleAttachVerifiedPaymentSs = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !deal || currentUser.role !== 'admin') return;
+    setSsUploading(true);
+    setSsNotice(null);
+    try {
+      const compressed = await imageCompression(file, {
+        maxSizeMB: 0.7,
+        maxWidthOrHeight: 1400,
+        useWebWorker: true,
+      });
+      const rawExt = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const safeExt = rawExt || 'jpg';
+      const filePath = `${currentUser.id}/verified-ss-${deal.id}-${Date.now()}.${safeExt}`;
+      const { error: upErr } = await supabase.storage
+        .from('vault-images')
+        .upload(filePath, compressed, {
+          upsert: false,
+          contentType: compressed.type || file.type || 'image/jpeg',
+        });
+      if (upErr) throw upErr;
+
+      const { data: pubData } = supabase.storage.from('vault-images').getPublicUrl(filePath);
+      const publicUrl = pubData.publicUrl;
+
+      const { error: updErr } = await supabase
+        .from('deal_proofs')
+        .update({ payment_ss_url: publicUrl })
+        .eq('deal_id', deal.id);
+      if (updErr) throw updErr;
+
+      setVerifiedSsUrl(publicUrl);
+      setSsNotice('Payment proof screenshot attached to Verified Deals!');
+    } catch (err: unknown) {
+      setSsNotice(err instanceof Error ? err.message : 'Upload failed.');
+    } finally {
+      setSsUploading(false);
+    }
+  };
   const [error, setError] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -1095,6 +1187,163 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
           </div>
         )}
 
+                {deal?.status === 'completed' && (() => {
+          const isDealBuyer = deal.buyer_id === currentUser.id;
+          const isDealSeller = deal.seller_id === currentUser.id;
+          const isDealAdmin = currentUser.role === 'admin';
+          const alreadyReviewed =
+            fbDone ||
+            messages.some((m) => {
+              const meta = m.offer_meta as Record<string, unknown> | null | undefined;
+              const kind = typeof meta?.kind === 'string' ? meta.kind : '';
+              return (
+                m.sender_id === currentUser.id &&
+                (kind === 'deal_feedback' || kind === 'buyer_feedback')
+              );
+            });
+
+          const quickTags = isDealBuyer
+            ? ['100% Safe Deal', 'Fast Escrow', 'ID Matched Perfectly', 'Trusted Admin']
+            : ['Instant Payout', 'Safe Escrow', 'Smooth Buyer', 'Trusted Admin'];
+
+          return (
+            <div className="space-y-3 pt-2 border-t border-zinc-800">
+              {(isDealBuyer || isDealSeller) && (
+                <div className="rounded-2xl bg-emerald-500/[0.06] border border-emerald-500/35 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold text-emerald-300 uppercase tracking-wide">
+                        {isDealBuyer ? 'Buyer Feedback Poll' : 'Seller Feedback Poll'}
+                      </p>
+                      <p className="text-[11px] text-zinc-300">
+                        Rate this escrow deal — your review appears on our Verified Deals vault.
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">
+                      Deal Completed
+                    </span>
+                  </div>
+
+                  {alreadyReviewed ? (
+                    <div className="text-xs text-emerald-300 font-semibold flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      {fbNotice || 'Thank you! Your feedback has been added to Verified Deals.'}
+                    </div>
+                  ) : (
+                    <form onSubmit={handleSubmitDealFeedback} className="space-y-3">
+                      <div className="flex items-center gap-1.5">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => setFbRating(star)}
+                            className="p-1 cursor-pointer transition hover:scale-110"
+                            title={`${star} Star`}
+                          >
+                            <Star
+                              className={`w-5 h-5 ${
+                                star <= fbRating
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-zinc-600'
+                              }`}
+                            />
+                          </button>
+                        ))}
+                        <span className="text-xs font-bold text-amber-300 ml-1">{fbRating}/5</span>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {quickTags.map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() =>
+                              setFbText((prev) =>
+                                prev.includes(tag)
+                                  ? prev
+                                  : prev.trim()
+                                    ? `${prev.trim()} • ${tag}`
+                                    : tag
+                              )
+                            }
+                            className="text-[11px] px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200 hover:border-emerald-400 hover:text-emerald-300 transition cursor-pointer"
+                          >
+                            + {tag}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          maxLength={300}
+                          value={fbText}
+                          onChange={(e) => setFbText(e.target.value)}
+                          placeholder="Write a short review (optional)..."
+                          className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-emerald-400"
+                        />
+                        <button
+                          type="submit"
+                          disabled={fbBusy}
+                          className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 text-zinc-950 font-bold text-xs cursor-pointer shrink-0"
+                        >
+                          {fbBusy ? 'Submitting...' : 'Submit Review'}
+                        </button>
+                      </div>
+                      {fbNotice && <p className="text-xs text-amber-300">{fbNotice}</p>}
+                    </form>
+                  )}
+                </div>
+              )}
+
+              {isDealAdmin && (
+                <div className="rounded-2xl bg-amber-500/[0.06] border border-amber-400/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <p className="text-xs font-bold text-amber-300 uppercase tracking-wide flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      Admin: Verified Deal Payment Proof SS
+                    </p>
+                    <p className="text-[11px] text-zinc-300">
+                      Upload a blurred/cropped payout screenshot to display on this deal's Verified Deals card (hide UTR/phone/UPI).
+                    </p>
+                    {ssNotice && <p className="text-xs text-emerald-300 font-semibold">{ssNotice}</p>}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {verifiedSsUrl && (
+                      <a
+                        href={verifiedSsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-semibold text-emerald-300 hover:border-emerald-400 inline-flex items-center gap-1"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" /> View SS
+                      </a>
+                    )}
+                    <label className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer">
+                      {ssUploading ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )}
+                      {ssUploading
+                        ? 'Uploading...'
+                        : verifiedSsUrl
+                          ? 'Replace Payment SS'
+                          : 'Attach Payment SS'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={ssUploading}
+                        onChange={handleAttachVerifiedPaymentSs}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
         <form onSubmit={handleSendMessage} className="flex gap-2 pt-2 border-t border-zinc-800">
           <input
             type="text"
