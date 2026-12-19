@@ -40,14 +40,14 @@ export default function EditListingModal({ listing, onClose, onSaved }: EditList
     } = await supabase.auth.getUser();
     if (!user) throw new Error('Please sign in again to upload images.');
     let fileToUpload: File | Blob = file;
-    let safeExt = 'webp';
-    let finalContentType = 'image/webp';
+    let safeExt = 'jpg';
+    let finalContentType = 'image/jpeg';
     try {
       fileToUpload = await imageCompression(file, {
-        maxSizeMB: 0.25,
+        maxSizeMB: 0.28,
         maxWidthOrHeight: 1600,
-        initialQuality: 0.82,
-        fileType: 'image/webp',
+        initialQuality: 0.80,
+        fileType: 'image/jpeg',
         useWebWorker: false,
       });
     } catch {

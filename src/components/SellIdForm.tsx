@@ -110,14 +110,14 @@ export default function SellIdForm({ userProfile, onSuccess, onOpenTerms }: Sell
       return pubUrl.publicUrl;
     } else {
       let fileToUpload: File | Blob = currentFile;
-      let finalExt = 'webp';
-      let finalContentType = 'image/webp';
+      let finalExt = 'jpg';
+      let finalContentType = 'image/jpeg';
       try {
         fileToUpload = await imageCompression(currentFile, {
-          maxSizeMB: 0.25,
+          maxSizeMB: 0.28,
           maxWidthOrHeight: 1600,
-          initialQuality: 0.82,
-          fileType: 'image/webp',
+          initialQuality: 0.80,
+          fileType: 'image/jpeg',
           useWebWorker: false,
         });
       } catch {
