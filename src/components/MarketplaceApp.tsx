@@ -106,6 +106,18 @@ const supabase = createClient();
   const [activeDealId, setActiveDealId] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
+  // ff-bg-upload-bar-v1: Floating background upload progress tracker
+  const [bgUpload, setBgUpload] = useState<{
+    status: 'uploading' | 'done' | 'error';
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (bgUpload?.status === 'done') {
+      const t = setTimeout(() => setBgUpload(null), 5000);
+      return () => clearTimeout(t);
+    }
+  }, [bgUpload]);
   // ff-pull-refresh-v1: Mobile & APK Pull-to-Refresh
   const [pullDistance, setPullDistance] = useState(0);
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
@@ -730,9 +742,13 @@ const supabase = createClient();
           ) : activeTab === 'sell' && profile ? (
             <SellIdForm
               userProfile={profile}
+              onBackgroundStart={() => {
+                setActiveTab('market');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onBackgroundStatus={(st) => setBgUpload(st)}
               onSuccess={() => {
                 loadData();
-                setActiveTab('deals');
               }}
               onOpenTerms={() => setShowTermsModal(true)}
             />
@@ -1653,6 +1669,36 @@ const supabase = createClient();
               : pullDistance >= 65
               ? 'Release to refresh'
               : 'Pull to refresh'}
+          </div>
+        </div>
+      )}
+      {/* Background Upload Floating Progress Bar */}
+      {bgUpload && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md">
+          <div
+            className={`flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border shadow-2xl backdrop-blur-md text-xs sm:text-sm font-bold ${
+              bgUpload.status === 'done'
+                ? 'bg-emerald-950/95 border-emerald-400/50 text-emerald-200'
+                : bgUpload.status === 'error'
+                ? 'bg-rose-950/95 border-rose-400/50 text-rose-200'
+                : 'bg-zinc-900/95 border-amber-400/50 text-amber-200'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              {bgUpload.status === 'uploading' && (
+                <span className="inline-block w-4 h-4 shrink-0 rounded-full border-2 border-amber-400 border-t-transparent animate-spin" />
+              )}
+              <span className="truncate">{bgUpload.text}</span>
+            </div>
+            {bgUpload.status !== 'uploading' && (
+              <button
+                type="button"
+                onClick={() => setBgUpload(null)}
+                className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] shrink-0 cursor-pointer"
+              >
+                OK
+              </button>
+            )}
           </div>
         </div>
       )}

@@ -22,13 +22,15 @@ interface SellIdFormProps {
   userProfile: Profile;
   onSuccess: () => void;
   onOpenTerms: () => void;
+  onBackgroundStart?: () => void;
+  onBackgroundStatus?: (state: { status: 'uploading' | 'done' | 'error'; text: string }) => void;
 }
 
 const MAX_COLLECTION_FILES = 14;
 const MAX_VIDEO_MB = 15;
 const MAX_IMAGE_MB = 6;
 
-export default function SellIdForm({ userProfile, onSuccess, onOpenTerms }: SellIdFormProps) {
+export default function SellIdForm({ userProfile, onSuccess, onOpenTerms, onBackgroundStart, onBackgroundStatus }: SellIdFormProps) {
   const supabase = createClient();
   const [ffUid, setFfUid] = useState('');
   const [title, setTitle] = useState('');
@@ -200,8 +202,16 @@ export default function SellIdForm({ userProfile, onSuccess, onOpenTerms }: Sell
       return;
     }
 
+    // ff-bg-upload-v1: Run compression & upload in background so user can keep browsing
+    const reportProgress = (msg: string) => {
+      setProgressText(msg);
+      onBackgroundStatus?.({ status: 'uploading', text: msg });
+    };
     setSubmitting(true);
-    setProgressText('Verifying account...');
+    reportProgress('Preparing upload in background...');
+    if (onBackgroundStart) {
+      onBackgroundStart();
+    }
     try {
       await supabase.from('profiles').upsert(
         {
@@ -215,17 +225,17 @@ export default function SellIdForm({ userProfile, onSuccess, onOpenTerms }: Sell
 
       const uploadedUrls: string[] = [];
 
-      setProgressText('Uploading Profile Media...');
+      reportProgress('Uploading Profile Media...');
       const profileUrl = await uploadSingleMedia(profileFile, 'profile');
       uploadedUrls.push(profileUrl);
 
       for (let i = 0; i < collectionFiles.length; i++) {
-        setProgressText(`Uploading Collection (${i + 1}/${collectionFiles.length})...`);
+        reportProgress(`Uploading Collection (${i + 1}/${collectionFiles.length})...`);
         const colUrl = await uploadSingleMedia(collectionFiles[i], `col-${i}`);
         uploadedUrls.push(colUrl);
       }
 
-      setProgressText('Submitting ID for Admin Review...');
+      reportProgress('Submitting ID for Admin Approval...');
       const { data: inserted, error: insertError } = await supabase
         .from('listings')
         .insert({
@@ -256,7 +266,8 @@ export default function SellIdForm({ userProfile, onSuccess, onOpenTerms }: Sell
 
       setSubmitted(true);
       setTimeout(() => {
-        onSuccess();
+        onBackgroundStatus?.({ status: 'done', text: 'ID submitted for Admin Approval!' });
+      onSuccess();
       }, 1500);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Submission failed';
