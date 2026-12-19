@@ -22,6 +22,7 @@ const isVideoUrl = (url: string) => /\.(mp4|webm|mov|m4v|ogg)(\?.*)?$/i.test(url
 export default function MarketplaceApp({ initialListings }: MarketplaceAppProps) {
 const supabase = createClient();
   const [activeTab, setActiveTab] = useState<'market' | 'sell' | 'deals' | 'admin'>('market');
+  const [marketView, setMarketView] = useState<'live' | 'sold_archive'>('live');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [listings, setListings] = useState<Listing[]>(initialListings);
   const [myListings, setMyListings] = useState<Listing[]>([]);
@@ -515,6 +516,25 @@ const supabase = createClient();
     setActiveTab(tab);
   };
 
+
+  // ff-sold-24h-v1: Keep sold IDs in Marketplace for 24h, then move to Sold Accounts section
+  const isArchivedSoldListing = (item: Listing) => {
+    if (item.status !== 'sold') return false;
+    const raw = item as unknown as Record<string, unknown>;
+    const ts =
+      (typeof raw.sold_at === 'string' && raw.sold_at) ||
+      (typeof raw.updated_at === 'string' && raw.updated_at) ||
+      (typeof item.created_at === 'string' && item.created_at) ||
+      '';
+    if (!ts) return false;
+    const soldMs = new Date(ts).getTime();
+    if (Number.isNaN(soldMs)) return false;
+    return Date.now() - soldMs > 24 * 60 * 60 * 1000;
+  };
+
+  const liveMarketListings = filteredListings.filter((item) => !isArchivedSoldListing(item));
+  const soldArchiveListings = filteredListings.filter((item) => isArchivedSoldListing(item));
+  const displayedListings = marketView === 'sold_archive' ? soldArchiveListings : liveMarketListings;
   return (
     <div className="vault-grid-bg text-zinc-100 flex flex-col justify-between relative overflow-x-hidden flex-1">
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
@@ -876,11 +896,35 @@ const supabase = createClient();
                 </div>
 
                 <span className="text-xs text-zinc-400 font-medium px-1">
-                  Showing <strong className="text-amber-300">{filteredListings.length}</strong> ID{filteredListings.length === 1 ? '' : 's'}
+                  <div className="flex flex-wrap items-center gap-2 mb-3">
+                    <button
+                      type="button"
+                      onClick={() => setMarketView('live')}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                        marketView === 'live'
+                          ? 'bg-amber-400 text-zinc-950'
+                          : 'bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white'
+                      }`}
+                    >
+                      Live Market ({liveMarketListings.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMarketView('sold_archive')}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                        marketView === 'sold_archive'
+                          ? 'bg-amber-400 text-zinc-950'
+                          : 'bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white'
+                      }`}
+                    >
+                      Sold Accounts ({soldArchiveListings.length})
+                    </button>
+                  </div>
+                  Showing <strong className="text-amber-300">{displayedListings.length}</strong> ID{displayedListings.length === 1 ? '' : 's'}
                 </span>
               </div>
 
-              {filteredListings.length === 0 ? (
+              {displayedListings.length === 0 ? (
                 <div className="bg-zinc-900/75 backdrop-blur-md border border-zinc-800 rounded-2xl p-12 text-center">
                   <p className="text-zinc-300 font-semibold">No approved listings are live right now.</p>
                   <p className="text-xs text-zinc-500 mt-1">
@@ -889,7 +933,7 @@ const supabase = createClient();
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {filteredListings.map((item) => {
+                  {displayedListings.map((item) => {
                     const isSold = item.status === 'sold';
                     const isOwn = profile?.id === item.seller_id;
                     const minOffer = Math.ceil(item.price * 0.7);
