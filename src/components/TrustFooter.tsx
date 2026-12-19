@@ -199,8 +199,17 @@ export default function TrustFooter() {
           btn.type = 'button';
           btn.className =
             'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-xs sm:text-sm font-semibold hover:bg-emerald-500/25 transition cursor-pointer';
-          btn.innerHTML =
-            '<span style="width:7px;height:7px;border-radius:9999px;background:#34d399;box-shadow:0 0 8px #34d399;display:inline-block;"></span><span>Verified Deals</span>';
+          const dot = document.createElement('span');
+          dot.style.width = '7px';
+          dot.style.height = '7px';
+          dot.style.borderRadius = '9999px';
+          dot.style.background = '#34d399';
+          dot.style.boxShadow = '0 0 8px #34d399';
+          dot.style.display = 'inline-block';
+          const label = document.createElement('span');
+          label.textContent = 'Verified Deals';
+          btn.appendChild(dot);
+          btn.appendChild(label);
           btn.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
