@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback , useRef } from 'react';
 import { Shield, PlusCircle, MessageSquare, Search, LogIn, LogOut, CheckCircle, Clock, XCircle, Eye, X, Lock, Loader2, Play, UserCheck, Layers, Scale, AlertTriangle, ShoppingBag, Share2, Check } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Deal, Listing, Profile } from '@/types/marketplace';
@@ -100,6 +100,63 @@ const supabase = createClient();
   const [activeDealId, setActiveDealId] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
+  // ff-back-guard-v1: Prevent browser/APK Back button from closing app abruptly
+  const isPoppingBackRef = useRef(false);
+  const backStateRef = useRef({
+    activeTab: 'market' as 'market' | 'sell' | 'deals' | 'admin',
+    activeDealId: null as string | null,
+    hasModal: false,
+  });
+
+  useEffect(() => {
+    const hasModal = Boolean(
+      showAuthModal || showTermsModal || offerTarget || editTarget || galleryListing
+    );
+    backStateRef.current = { activeTab, activeDealId, hasModal };
+
+    if (typeof window === 'undefined') return;
+    if (isPoppingBackRef.current) {
+      isPoppingBackRef.current = false;
+      return;
+    }
+
+    if (activeTab !== 'market' || activeDealId || hasModal) {
+      window.history.pushState({ ffBackGuard: true }, '');
+    }
+  }, [activeTab, activeDealId, showAuthModal, showTermsModal, offerTarget, editTarget, galleryListing]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.history.replaceState({ ffBackGuard: true, root: true }, '');
+    window.history.pushState({ ffBackGuard: true, guard: true }, '');
+
+    const handlePopState = () => {
+      const curr = backStateRef.current;
+      if (curr.hasModal) {
+        isPoppingBackRef.current = true;
+        setShowAuthModal(false);
+        setShowTermsModal(false);
+        setOfferTarget(null);
+        setEditTarget(null);
+        setGalleryListing(null);
+        return;
+      }
+      if (curr.activeDealId) {
+        isPoppingBackRef.current = true;
+        setActiveDealId(null);
+        return;
+      }
+      if (curr.activeTab !== 'market') {
+        isPoppingBackRef.current = true;
+        setActiveTab('market');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
