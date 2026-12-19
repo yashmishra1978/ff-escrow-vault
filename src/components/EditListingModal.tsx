@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { X, Upload, Trash2, Save, Loader2, Image as ImageIcon } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { useMemo as useSupabaseMemo } from 'react';
+import { createClient } from '@/lib/supabase/client';
 
 interface EditListingModalProps {
   listing: any;
@@ -14,6 +15,7 @@ const MAX_VIDEO_MB = 15;
 const MAX_IMAGE_MB = 6;
 
 export default function EditListingModal({ listing, onClose, onSaved }: EditListingModalProps) {
+  const supabase = useSupabaseMemo(() => createClient(), []);
   const existingImages: string[] = Array.isArray(listing.images) ? listing.images : [];
   const [title, setTitle] = useState<string>(listing.title || '');
   const [profileUrl, setProfileUrl] = useState<string>(

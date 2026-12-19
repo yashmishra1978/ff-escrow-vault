@@ -3,9 +3,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import UserProfile from './UserProfile';
 import OfferModal from './OfferModal';
-import { supabase } from '@/lib/supabase';
+import { useMemo as useSupabaseMemo } from 'react';
+import { createClient } from '@/lib/supabase/client';
 
 export default function ProfileMenu() {
+  const supabase = useSupabaseMemo(() => createClient(), []);
   const [userId, setUserId] = useState<string | null>(null);
   const userIdRef = useRef<string | null>(null);
   const [open, setOpen] = useState(false);
