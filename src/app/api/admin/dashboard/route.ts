@@ -59,15 +59,21 @@ async function getAdminContext() {
   return { dbClient, hasServiceKey: Boolean(serviceKey) };
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     const ctx = await getAdminContext();
     if ('error' in ctx) return ctx.error;
     const { dbClient, hasServiceKey } = ctx;
 
-    const { data: profilesData } = await dbClient
+    const { searchParams } = new URL(req.url);
+    const usersPage = Math.max(1, Number(searchParams.get('usersPage')) || 1);
+    const listingsPage = Math.max(1, Number(searchParams.get('listingsPage')) || 1);
+    const usersPerPage = 100;
+    const listingsPerPage = 50;
+
+    const { data: profilesData, count: totalProfilesCount } = await dbClient
       .from('profiles')
-      .select('id, username, role, created_at');
+      .select('id, username, role, created_at', { count: 'exact' });
 
     const profileMap = new Map<string, { username: string | null; role: string | null; created_at: string | null }>();
     for (const p of profilesData || []) {
@@ -87,14 +93,16 @@ export async function GET() {
       last_sign_in_at: string | null;
     }> = [];
     let hasLoginTracking = false;
+    let hasMoreUsers = false;
 
     if (hasServiceKey) {
       const { data: authUsersData, error: listErr } = await dbClient.auth.admin.listUsers({
-        page: 1,
-        perPage: 200,
+        page: usersPage,
+        perPage: usersPerPage,
       });
       if (!listErr && authUsersData?.users) {
         hasLoginTracking = true;
+        hasMoreUsers = authUsersData.users.length === usersPerPage;
         usersList = authUsersData.users.map((u) => {
           const prof = profileMap.get(u.id);
           return {
@@ -110,7 +118,10 @@ export async function GET() {
     }
 
     if (!hasLoginTracking) {
-      usersList = (profilesData || []).map((p) => ({
+      const allProfiles = profilesData || [];
+      const start = (usersPage - 1) * usersPerPage;
+      hasMoreUsers = start + usersPerPage < allProfiles.length;
+      usersList = allProfiles.slice(start, start + usersPerPage).map((p) => ({
         id: p.id,
         email: '',
         username: p.username || 'User',
@@ -119,6 +130,9 @@ export async function GET() {
         last_sign_in_at: null,
       }));
     }
+
+    const fromIdx = (listingsPage - 1) * listingsPerPage;
+    const toIdx = fromIdx + listingsPerPage - 1;
 
     const [dealsRes, complaintsRes, listingsRes] = await Promise.all([
       dbClient
@@ -131,9 +145,9 @@ export async function GET() {
         .eq('status', 'pending'),
       dbClient
         .from('listings')
-        .select('*')
+        .select('*', { count: 'exact' })
         .order('created_at', { ascending: false })
-        .limit(200),
+        .range(fromIdx, toIdx),
     ]);
 
     const now = Date.now();
@@ -145,21 +159,29 @@ export async function GET() {
 
     const recentLogins = [...usersList]
       .filter((u) => u.last_sign_in_at)
-      .sort((a, b) => new Date(b.last_sign_in_at!).getTime() - new Date(a.last_sign_in_at!).getTime())
-      .slice(0, 50);
+      .sort((a, b) => new Date(b.last_sign_in_at!).getTime() - new Date(a.last_sign_in_at!).getTime());
 
-    const newestUsers = [...usersList]
-      .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())
-      .slice(0, 50);
+    const newestUsers = [...usersList].sort(
+      (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+    );
+
+    const totalListings = listingsRes.count || 0;
 
     return NextResponse.json({
       hasLoginTracking,
       stats: {
-        totalUsers: usersList.length,
+        totalUsers: totalProfilesCount || usersList.length,
         newToday: newTodayCount,
         loggedInToday: loggedInTodayCount,
         activeDeals: dealsRes.count || 0,
         pendingComplaints: complaintsRes.count || 0,
+      },
+      pagination: {
+        usersPage,
+        hasMoreUsers,
+        listingsPage,
+        totalListings,
+        hasMoreListings: toIdx + 1 < totalListings,
       },
       recentLogins,
       newestUsers,

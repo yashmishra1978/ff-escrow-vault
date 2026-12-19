@@ -31,6 +31,11 @@ const supabase = createClient();
   const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc' | 'level_desc'>('newest');
   const [budgetFilter, setBudgetFilter] = useState<'all' | 'under_5k' | '5k_15k' | '15k_30k' | 'above_30k'>('all');
   const [minLevelFilter, setMinLevelFilter] = useState<'all' | '60' | '70' | '80'>('all');
+  // ff-load-more-v1: Render 24 IDs per batch for fast mobile/APK performance
+  const [visibleCount, setVisibleCount] = useState(24);
+  useEffect(() => {
+    setVisibleCount(24);
+  }, [marketView, search, sortBy, budgetFilter, minLevelFilter]);
   const [offerTarget, setOfferTarget] = useState<{ listing: Listing; mode: 'buy' | 'offer' } | null>(null);
   const [editTarget, setEditTarget] = useState<any | null>(null);
   const [galleryListing, setGalleryListing] = useState<Listing | null>(null);
@@ -1015,8 +1020,9 @@ const supabase = createClient();
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {displayedListings.map((item) => {
+                <>
+<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {displayedListings.slice(0, visibleCount).map((item) => {
                     const isSold = item.status === 'sold';
                     const isOwn = profile?.id === item.seller_id;
                     const minOffer = Math.ceil(item.price * 0.7);
@@ -1154,6 +1160,18 @@ const supabase = createClient();
                     );
                   })}
                 </div>
+                {displayedListings.length > visibleCount && (
+                  <div className="mt-6 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleCount((prev) => prev + 24)}
+                      className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-400 hover:brightness-110 text-zinc-950 text-xs sm:text-sm font-extrabold shadow-[0_0_20px_rgba(251,191,36,0.35)] transition cursor-pointer"
+                    >
+                      Load More IDs ({displayedListings.length - visibleCount} remaining)
+                    </button>
+                  </div>
+                )}
+                </>
               )}
             </div>
           )}

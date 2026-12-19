@@ -31,6 +31,13 @@ type DashboardData = {
     activeDeals: number;
     pendingComplaints: number;
   };
+  pagination?: {
+    usersPage: number;
+    hasMoreUsers: boolean;
+    listingsPage: number;
+    totalListings: number;
+    hasMoreListings: boolean;
+  };
   recentLogins: DashboardUser[];
   newestUsers: DashboardUser[];
   listings: AdminListing[];
@@ -60,17 +67,22 @@ export default function AdminDashboardPage() {
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'logins' | 'new' | 'prices'>('logins');
 
+  const [usersPage, setUsersPage] = useState(1);
+  const [listingsPage, setListingsPage] = useState(1);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [priceError, setPriceError] = useState('');
 
-  const loadDashboard = useCallback(async () => {
+  const loadDashboard = useCallback(async (uPage = usersPage, lPage = listingsPage) => {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/admin/dashboard', { cache: 'no-store' });
+      const res = await fetch(`/api/admin/dashboard?usersPage=${uPage}&listingsPage=${lPage}`, {
+        cache: 'no-store',
+      });
       const json = await res.json();
       if (!res.ok) {
         setError(json.error || 'Failed to load admin dashboard.');
@@ -88,11 +100,11 @@ export default function AdminDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [usersPage, listingsPage]);
 
   useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+    loadDashboard(usersPage, listingsPage);
+  }, [usersPage, listingsPage, loadDashboard]);
 
   const handleSavePrice = async (listingId: string) => {
     setPriceError('');
@@ -147,6 +159,8 @@ export default function AdminDashboardPage() {
     );
   });
 
+  const totalListingsCount = data?.pagination?.totalListings ?? data?.listings.length ?? 0;
+
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100 px-3 py-4 sm:px-6 sm:py-6">
       <div className="max-w-2xl mx-auto space-y-4">
@@ -165,7 +179,7 @@ export default function AdminDashboardPage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={loadDashboard}
+              onClick={() => loadDashboard(usersPage, listingsPage)}
               disabled={loading}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 text-xs font-bold cursor-pointer disabled:opacity-60"
             >
@@ -263,7 +277,7 @@ export default function AdminDashboardPage() {
                   tab === 'prices' ? 'bg-amber-400 text-zinc-950' : 'text-zinc-400 hover:text-white'
                 }`}
               >
-                Manage Prices ({data.listings.length})
+                Manage Prices ({totalListingsCount})
               </button>
             </div>
 
@@ -369,6 +383,28 @@ export default function AdminDashboardPage() {
                     })
                   )}
                 </div>
+
+                {(listingsPage > 1 || data.pagination?.hasMoreListings) && (
+                  <div className="flex items-center justify-between pt-2">
+                    <button
+                      type="button"
+                      disabled={listingsPage <= 1 || loading}
+                      onClick={() => setListingsPage((p) => Math.max(1, p - 1))}
+                      className="px-4 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold text-zinc-200 disabled:opacity-40 cursor-pointer"
+                    >
+                      Previous
+                    </button>
+                    <span className="text-xs text-zinc-400">Page {listingsPage}</span>
+                    <button
+                      type="button"
+                      disabled={!data.pagination?.hasMoreListings || loading}
+                      onClick={() => setListingsPage((p) => p + 1)}
+                      className="px-4 py-2 rounded-xl bg-amber-400 text-zinc-950 text-xs font-bold disabled:opacity-40 cursor-pointer"
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               /* User List */
@@ -405,6 +441,28 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
                   ))
+                )}
+
+                {(usersPage > 1 || data.pagination?.hasMoreUsers) && (
+                  <div className="flex items-center justify-between pt-2">
+                    <button
+                      type="button"
+                      disabled={usersPage <= 1 || loading}
+                      onClick={() => setUsersPage((p) => Math.max(1, p - 1))}
+                      className="px-4 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold text-zinc-200 disabled:opacity-40 cursor-pointer"
+                    >
+                      Previous
+                    </button>
+                    <span className="text-xs text-zinc-400">Page {usersPage}</span>
+                    <button
+                      type="button"
+                      disabled={!data.pagination?.hasMoreUsers || loading}
+                      onClick={() => setUsersPage((p) => p + 1)}
+                      className="px-4 py-2 rounded-xl bg-amber-400 text-zinc-950 text-xs font-bold disabled:opacity-40 cursor-pointer"
+                    >
+                      Next
+                    </button>
+                  </div>
                 )}
               </div>
             )}
