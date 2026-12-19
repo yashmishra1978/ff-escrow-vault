@@ -152,7 +152,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
           const { data: privRow } = await supabase
             .from('private_user_details')
             .select('email, whatsapp, phone, instagram, discord, upi_id')
-            .eq('user_id', resolvedId)
+            .eq('id', resolvedId)
             .maybeSingle();
 
           if (active) {
@@ -263,7 +263,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
 
       const { error: privErr } = await supabase.from('private_user_details').upsert(
         {
-          user_id: saveId,
+          id: saveId,
           email: priv.email || '',
           whatsapp: priv.whatsapp || '',
           phone: priv.phone || '',
@@ -271,7 +271,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
           discord: priv.discord || '',
           upi_id: priv.upi_id || '',
         },
-        { onConflict: 'user_id' }
+        { onConflict: 'id' }
       );
       if (privErr) throw privErr;
 
@@ -293,7 +293,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
 
       setNotice('User details saved.');
     } catch (err: unknown) {
-      setNotice(err instanceof Error ? 'Save error: ' + err.message : 'Failed to save details. Please try again.');
+      const msg = (err as { message?: string })?.message || 'Failed to save details. Please try again.'; setNotice('Save error: ' + msg);
     } finally {
       setSaving(false);
     }
