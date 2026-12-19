@@ -1,0 +1,162 @@
+import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { createServerClient } from '@supabase/ssr';
+import { createClient } from '@supabase/supabase-js';
+
+export async function GET() {
+  try {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!supabaseUrl || !anonKey) {
+      return NextResponse.json({ error: 'Server configuration missing.' }, { status: 500 });
+    }
+
+    const cookieStore = await cookies();
+    const supabase = createServerClient(supabaseUrl, anonKey, {
+      cookies: {
+        getAll() {
+          return cookieStore.getAll();
+        },
+        setAll() {},
+      },
+    });
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json({ error: 'Unauthorized. Please log in.' }, { status: 401 });
+    }
+
+    // Verify admin access
+    let isAdmin = false;
+    const adminEmail = (process.env.ADMIN_NOTIFY_EMAIL || process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+    if (adminEmail && user.email?.toLowerCase() === adminEmail) {
+      isAdmin = true;
+    }
+
+    if (!isAdmin) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle();
+      if (profile?.role === 'admin') {
+        isAdmin = true;
+      }
+    }
+
+    if (!isAdmin) {
+      return NextResponse.json({ error: 'Access denied. Admin only.' }, { status: 403 });
+    }
+
+    const dbClient = serviceKey
+      ? createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
+      : supabase;
+
+    // Fetch profiles map for usernames
+    const { data: profilesData } = await dbClient
+      .from('profiles')
+      .select('id, username, role, created_at');
+
+    const profileMap = new Map<string, { username: string | null; role: string | null; created_at: string | null }>();
+    for (const p of profilesData || []) {
+      profileMap.set(p.id, {
+        username: p.username || null,
+        role: p.role || null,
+        created_at: p.created_at || null,
+      });
+    }
+
+    // Fetch auth users (includes last_sign_in_at) if service key is available
+    let usersList: Array<{
+      id: string;
+      email: string;
+      username: string;
+      role: string;
+      created_at: string | null;
+      last_sign_in_at: string | null;
+    }> = [];
+    let hasLoginTracking = false;
+
+    if (serviceKey) {
+      const { data: authUsersData, error: listErr } = await dbClient.auth.admin.listUsers({
+        page: 1,
+        perPage: 200,
+      });
+      if (!listErr && authUsersData?.users) {
+        hasLoginTracking = true;
+        usersList = authUsersData.users.map((u) => {
+          const prof = profileMap.get(u.id);
+          return {
+            id: u.id,
+            email: u.email || 'No email',
+            username: prof?.username || u.email?.split('@')[0] || 'User',
+            role: prof?.role || 'user',
+            created_at: u.created_at || prof?.created_at || null,
+            last_sign_in_at: u.last_sign_in_at || null,
+          };
+        });
+      }
+    }
+
+    if (!hasLoginTracking) {
+      usersList = (profilesData || []).map((p) => ({
+        id: p.id,
+        email: '',
+        username: p.username || 'User',
+        role: p.role || 'user',
+        created_at: p.created_at || null,
+        last_sign_in_at: null,
+      }));
+    }
+
+    // Quick counts
+    const [dealsRes, complaintsRes] = await Promise.all([
+      dbClient
+        .from('deals')
+        .select('id', { count: 'exact', head: true })
+        .in('status', ['pending_offer', 'countered', 'accepted']),
+      dbClient
+        .from('customer_complaints')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending'),
+    ]);
+
+    const now = Date.now();
+    const oneDayMs = 24 * 60 * 60 * 1000;
+    const newTodayCount = usersList.filter((u) => u.created_at && now - new Date(u.created_at).getTime() <= oneDayMs).length;
+    const loggedInTodayCount = usersList.filter(
+      (u) => u.last_sign_in_at && now - new Date(u.last_sign_in_at).getTime() <= oneDayMs
+    ).length;
+
+    const recentLogins = [...usersList]
+      .filter((u) => u.last_sign_in_at)
+      .sort((a, b) => new Date(b.last_sign_in_at!).getTime() - new Date(a.last_sign_in_at!).getTime())
+      .slice(0, 50);
+
+    const newestUsers = [...usersList]
+      .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())
+      .slice(0, 50);
+
+    return NextResponse.json({
+      hasLoginTracking,
+      stats: {
+        totalUsers: usersList.length,
+        newToday: newTodayCount,
+        loggedInToday: loggedInTodayCount,
+        activeDeals: dealsRes.count || 0,
+        pendingComplaints: complaintsRes.count || 0,
+      },
+      recentLogins,
+      newestUsers,
+    });
+  } catch (err) {
+    console.error('Admin dashboard API error:', err);
+    return NextResponse.json({ error: 'Failed to load dashboard data.' }, { status: 500 });
+  }
+}
