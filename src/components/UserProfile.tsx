@@ -432,7 +432,7 @@ export default function UserProfile({ profileId, username, isOwnProfile = false,
 
               <div className="border-t border-zinc-800 pt-3">
                 <p className="text-xs text-zinc-400 mb-2">
-                  Private Contact Details (Optional — Sirf aapko aur Admin ko dikhenge)
+                  Private Contact Details (Optional — Visible only to you and Admin)
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
