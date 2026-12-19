@@ -665,7 +665,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
         </div>
 
         {/* TURN-BASED NEGOTIATION CONTROLS */}
-        {canRespondToOffer && (
+        {canRespondToOffer && !latestOfferCard && (
           <div className="bg-zinc-950 border border-amber-400/40 rounded-xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold text-amber-400 uppercase tracking-wide">
@@ -1113,7 +1113,7 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
                     {m.sender_role === 'admin' ? 'ADMIN' : m.sender_id === deal.seller_id ? `${deal.seller?.username || 'seller'}(seller)` : m.sender_id === deal.buyer_id ? `${deal.buyer?.username || 'buyer'}(buyer)` : m.sender_role} • Offer Card
                     {m.created_at ? ` • ${new Date(m.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}` : ''}
                   </button>
-                  <div className="max-w-[85%] sm:max-w-[65%] bg-zinc-950 border border-amber-400/40 rounded-2xl p-3.5 space-y-1.5">
+                  <div className="max-w-[92%] sm:max-w-[70%] bg-zinc-950 border border-amber-400/40 rounded-2xl p-3.5 space-y-1.5">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-amber-400">
                       <Tag className="w-3.5 h-3.5" />
                       <span>{m.content}</span>
@@ -1133,6 +1133,62 @@ export default function DealRoom({ dealId, currentUser, onBack }: DealRoomProps)
                             Seller Payout: <strong className="text-emerald-400">{'\u20B9'}{sPay.toLocaleString('en-IN')}</strong>
                           </span>
                         )}
+                      </div>
+                    )}
+                    {canRespondToOffer && latestOfferCard?.id === m.id && (
+                      <div className="pt-2.5 mt-2 border-t border-amber-400/20 space-y-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={handleAcceptOffer}
+                            className="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            {lastOfferBy === 'seller'
+                              ? `Accept Counter (₹${deal.offer_amount.toLocaleString('en-IN')})`
+                              : `Accept Offer (₹${deal.offer_amount.toLocaleString('en-IN')})`}
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setShowCounterBox((v) => !v)}
+                            className="bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5 text-amber-400" /> Counter Offer
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={handleCancelDeal}
+                            className="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-bold text-xs px-3 py-2 rounded-xl flex items-center gap-1 cursor-pointer"
+                          >
+                            Decline
+                          </button>
+                        </div>
+
+                        {showCounterBox && (
+              <form onSubmit={handleCounterOffer} className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-800">
+                <input
+                  type="number"
+                  required
+                  min={minAllowed}
+                  placeholder={`Min \u20B9${minAllowed.toLocaleString('en-IN')}`}
+                  value={counterAmount}
+                  onChange={(e) => setCounterAmount(e.target.value)}
+                  className="bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2 text-xs text-white w-44 focus:outline-none focus:border-amber-400"
+                />
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold text-xs px-4 py-2 rounded-xl"
+                >
+                  Send Counter Offer
+                </button>
+              </form>
+            )}
                       </div>
                     )}
                   </div>
