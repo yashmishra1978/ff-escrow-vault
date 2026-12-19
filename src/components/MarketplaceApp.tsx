@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback , useRef } from 'react';
+import { Store as NavStore, PlusCircle as NavPlus, MessageSquare as NavMsg, ShieldCheck as NavShield, LayoutDashboard as NavDash } from 'lucide-react';
+import Link from 'next/link';
 import { Shield, PlusCircle, MessageSquare, Search, LogIn, LogOut, CheckCircle, Clock, XCircle, Eye, X, Lock, Loader2, Play, UserCheck, Layers, Scale, AlertTriangle, ShoppingBag, Share2, Check } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Deal, Listing, Profile } from '@/types/marketplace';
@@ -100,6 +102,72 @@ const supabase = createClient();
   const [activeDealId, setActiveDealId] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
+  // ff-smooth-nav-v1: Browser & APK Back-button history sync + smooth tab switching
+  const isPoppingNavRef = useRef(false);
+  const navStateRef = useRef({
+    activeTab: 'market' as 'market' | 'sell' | 'deals' | 'admin',
+    activeDealId: null as string | null,
+    hasModal: false,
+  });
+
+  useEffect(() => {
+    const hasModal = Boolean(
+      showAuthModal || showTermsModal || offerTarget || editTarget || galleryListing
+    );
+    navStateRef.current = { activeTab, activeDealId, hasModal };
+
+    if (typeof window === 'undefined') return;
+    if (isPoppingNavRef.current) {
+      isPoppingNavRef.current = false;
+      return;
+    }
+
+    if (activeTab !== 'market' || activeDealId || hasModal) {
+      window.history.pushState(
+        { ffNav: true, activeTab, activeDealId, hasModal },
+        ''
+      );
+    }
+  }, [activeTab, activeDealId, showAuthModal, showTermsModal, offerTarget, editTarget, galleryListing]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.history.replaceState({ ffNav: true, root: true }, '');
+
+    const handlePopState = () => {
+      const curr = navStateRef.current;
+      if (curr.hasModal) {
+        isPoppingNavRef.current = true;
+        setShowAuthModal(false);
+        setShowTermsModal(false);
+        setOfferTarget(null);
+        setEditTarget(null);
+        setGalleryListing(null);
+        return;
+      }
+      if (curr.activeDealId) {
+        isPoppingNavRef.current = true;
+        setActiveDealId(null);
+        return;
+      }
+      if (curr.activeTab !== 'market') {
+        isPoppingNavRef.current = true;
+        setActiveTab('market');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const switchTabSmooth = (nextTab: 'market' | 'sell' | 'deals' | 'admin') => {
+    setActiveDealId(null);
+    setActiveTab(nextTab);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
@@ -1432,6 +1500,86 @@ const supabase = createClient();
             )}
           </div>
         </div>
+      )}
+      {/* Mobile / APK Bottom Navigation Bar */}
+      {!activeDealId && (
+        <>
+          <div className="h-20 md:hidden" />
+          <nav
+            aria-label="Mobile Navigation"
+            className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#09090d]/95 backdrop-blur-xl border-t border-amber-400/20 px-2 py-1.5 shadow-[0_-8px_30px_rgba(0,0,0,0.6)]"
+          >
+            <div className={`grid ${profile?.role === 'admin' ? 'grid-cols-5' : 'grid-cols-3'} gap-1 max-w-md mx-auto`}>
+              <button
+                type="button"
+                onClick={() => switchTabSmooth('market')}
+                className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold transition cursor-pointer ${
+                  activeTab === 'market' ? 'text-amber-400 bg-amber-400/10' : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <NavStore className="w-4 h-4 mb-0.5" />
+                Market
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!profile) {
+                    setShowAuthModal(true);
+                  } else {
+                    switchTabSmooth('sell');
+                  }
+                }}
+                className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold transition cursor-pointer ${
+                  activeTab === 'sell' ? 'text-amber-400 bg-amber-400/10' : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <NavPlus className="w-4 h-4 mb-0.5" />
+                Sell ID
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!profile) {
+                    setShowAuthModal(true);
+                  } else {
+                    switchTabSmooth('deals');
+                  }
+                }}
+                className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold transition cursor-pointer ${
+                  activeTab === 'deals' ? 'text-amber-400 bg-amber-400/10' : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <NavMsg className="w-4 h-4 mb-0.5" />
+                My Deals
+              </button>
+
+              {profile?.role === 'admin' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => switchTabSmooth('admin')}
+                    className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold transition cursor-pointer ${
+                      activeTab === 'admin' ? 'text-amber-400 bg-amber-400/10' : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    <NavShield className="w-4 h-4 mb-0.5" />
+                    Escrow
+                  </button>
+
+                  <Link
+                    href="/admin"
+                    className="flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold text-emerald-400 hover:bg-emerald-400/10 transition"
+                  >
+                    <NavDash className="w-4 h-4 mb-0.5" />
+                    Stats
+                  </Link>
+                </>
+              )}
+            </div>
+          </nav>
+        </>
       )}
     
 </div>
