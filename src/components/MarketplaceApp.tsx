@@ -964,32 +964,47 @@ const supabase = createClient();
                 </div>
 
                 <span className="text-xs text-zinc-400 font-medium px-1">
-                  <div className="flex flex-wrap items-center gap-2 mb-3">
-                    <button
-                      type="button"
-                      onClick={() => setMarketView('live')}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                        marketView === 'live'
-                          ? 'bg-amber-400 text-zinc-950'
-                          : 'bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white'
-                      }`}
-                    >
-                      Live Market ({liveMarketListings.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setMarketView('sold_archive')}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                        marketView === 'sold_archive'
-                          ? 'bg-amber-400 text-zinc-950'
-                          : 'bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white'
-                      }`}
-                    >
-                      Sold Accounts ({soldArchiveListings.length})
-                    </button>
-                  </div>
                   Showing <strong className="text-amber-300">{displayedListings.length}</strong> ID{displayedListings.length === 1 ? '' : 's'}
                 </span>
+              </div>
+
+              {/* ff-golden-market-switch-v1: Separate Golden Highlighted Market / Sold Switcher */}
+              <div className="my-5 rounded-2xl p-1.5 bg-gradient-to-r from-amber-500/25 via-yellow-300/20 to-amber-500/25 border border-amber-400/55 shadow-[0_0_28px_rgba(251,191,36,0.25)] backdrop-blur-md">
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMarketView('live')}
+                    className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold tracking-wide transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      marketView === 'live'
+                        ? 'bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-400 text-zinc-950 shadow-[0_0_20px_rgba(251,191,36,0.6)] scale-[1.01]'
+                        : 'bg-zinc-950/75 text-amber-200/90 hover:text-amber-100 border border-amber-400/25'
+                    }`}
+                  >
+                    <span>Live Market</span>
+                    <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-black ${
+                      marketView === 'live' ? 'bg-zinc-950/20 text-zinc-950' : 'bg-amber-400/15 text-amber-300'
+                    }`}>
+                      {liveMarketListings.length}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMarketView('sold_archive')}
+                    className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold tracking-wide transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      marketView === 'sold_archive'
+                        ? 'bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-400 text-zinc-950 shadow-[0_0_20px_rgba(251,191,36,0.6)] scale-[1.01]'
+                        : 'bg-zinc-950/75 text-amber-200/90 hover:text-amber-100 border border-amber-400/25'
+                    }`}
+                  >
+                    <span>Sold Accounts</span>
+                    <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-black ${
+                      marketView === 'sold_archive' ? 'bg-zinc-950/20 text-zinc-950' : 'bg-amber-400/15 text-amber-300'
+                    }`}>
+                      {soldArchiveListings.length}
+                    </span>
+                  </button>
+                </div>
               </div>
 
               {displayedListings.length === 0 ? (
