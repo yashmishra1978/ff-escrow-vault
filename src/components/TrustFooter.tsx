@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 const ADMIN_EMAIL = 'yashmishrabolte@gmail.com';
 
 const SOCIAL_HANDLES = [
-  { label: 'WhatsApp', href: 'https://wa.me/918667280845', color: 'hover:text-emerald-400 hover:border-emerald-400/40' },
+  { label: 'WhatsApp', href: 'https://whatsapp.com/channel/0029Vb7WIg94dTnQSxLxLQ27', color: 'hover:text-emerald-400 hover:border-emerald-400/40' },
   { label: 'Instagram', href: 'https://www.instagram.com/yashmishra.ff', color: 'hover:text-pink-400 hover:border-pink-400/40' },
   { label: 'YouTube', href: 'https://youtube.com/@yashmishra.v', color: 'hover:text-red-400 hover:border-red-400/40' },
 ];
