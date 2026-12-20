@@ -1,7 +1,10 @@
-'use client';
+﻿'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+  const [chatOpen, setChatOpen] = useState(false);
+import AdminChatModal from './AdminChatModal';
 import { createClient } from '@/lib/supabase/client';
+import AdminChatModal from './AdminChatModal';
 
 const ADMIN_EMAIL = 'yashmishrabolte@gmail.com';
 
@@ -74,42 +77,72 @@ function getStatusBadgeClass(status: string): string {
 export default function TrustFooter() {
   const supabase = React.useMemo(() => createClient(), []);
   const [modal, setModal] = useState<'proofs' | 'complaint' | 'admin_complaints' | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
   const [isProfileAdmin, setIsProfileAdmin] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const isAdmin = isProfileAdmin || (userEmail || '').toLowerCase() === ADMIN_EMAIL;
 
   // Proofs state
   const [proofs, setProofs] = useState<DealProof[]>([]);
+  const [chatOpen, setChatOpen] = useState(false);
   const [loadingProofs, setLoadingProofs] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [pTitle, setPTitle] = useState('');
+  const [chatOpen, setChatOpen] = useState(false);
   const [pAmount, setPAmount] = useState('');
+  const [chatOpen, setChatOpen] = useState(false);
   const [pDesc, setPDesc] = useState('');
+  const [chatOpen, setChatOpen] = useState(false);
   const [pImageUrl, setPImageUrl] = useState('');
+  const [chatOpen, setChatOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [proofNotice, setProofNotice] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
 
   // Complaints state
   const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [chatOpen, setChatOpen] = useState(false);
   const [loadingComplaints, setLoadingComplaints] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
+  const [chatOpen, setChatOpen] = useState(false);
   const [cCategory, setCCategory] = useState(COMPLAINT_CATEGORIES[0]);
+  const [chatOpen, setChatOpen] = useState(false);
   const [cSubject, setCSubject] = useState('');
+  const [chatOpen, setChatOpen] = useState(false);
   const [cDealRef, setCDealRef] = useState('');
+  const [chatOpen, setChatOpen] = useState(false);
   const [cContact, setCContact] = useState('');
+  const [chatOpen, setChatOpen] = useState(false);
   const [cMessage, setCMessage] = useState('');
+  const [chatOpen, setChatOpen] = useState(false);
   const [cEvidenceUrl, setCEvidenceUrl] = useState('');
+  const [chatOpen, setChatOpen] = useState(false);
   const [uploadingEvidence, setUploadingEvidence] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [compNotice, setCompNotice] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
 
   // Admin panel complaints controls
   const [adminFilter, setAdminFilter] = useState<string>('All');
+  const [chatOpen, setChatOpen] = useState(false);
   const [adminSearch, setAdminSearch] = useState('');
+  const [chatOpen, setChatOpen] = useState(false);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [chatOpen, setChatOpen] = useState(false);
   const [statusDrafts, setStatusDrafts] = useState<Record<string, string>>({});
+  const [chatOpen, setChatOpen] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
   const [adminNotice, setAdminNotice] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -353,6 +386,7 @@ export default function TrustFooter() {
   }
 
     const [ssBusyId, setSsBusyId] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
 
   async function handleCardPaymentSsUpload(
     proofId: string,
@@ -538,7 +572,7 @@ export default function TrustFooter() {
               YashMIshra
             </div>
             <p className="text-xs text-zinc-400 mt-1">
-              Trusted FF Escrow Vault • Verified Deals & Safe Account Trading
+              Trusted FF Escrow Vault â€¢ Verified Deals & Safe Account Trading
             </p>
           </div>
 
@@ -558,6 +592,7 @@ export default function TrustFooter() {
             >
               Customer Complaint
             </button>
+            <button onClick={() => setChatOpen(true)} className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-1.5 text-xs font-semibold text-amber-400 hover:bg-amber-500/20 transition">Admin Support</button>
             {isAdmin ? (
               <button
                 type="button"
@@ -622,7 +657,7 @@ export default function TrustFooter() {
                   />
                   <input
                     type="number"
-                    placeholder="Deal Amount in ₹ (Optional)"
+                    placeholder="Deal Amount in â‚¹ (Optional)"
                     value={pAmount}
                     onChange={(e) => setPAmount(e.target.value)}
                     className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-sm"
@@ -660,7 +695,7 @@ export default function TrustFooter() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {proofs.map((item) => {
                   const renderStars = (n?: number | null) =>
-                    n && n > 0 ? '★'.repeat(Math.min(5, n)) + '☆'.repeat(Math.max(0, 5 - n)) : '';
+                    n && n > 0 ? 'â˜…'.repeat(Math.min(5, n)) + 'â˜†'.repeat(Math.max(0, 5 - n)) : '';
                   return (
                     <div
                       key={item.id}
@@ -698,7 +733,7 @@ export default function TrustFooter() {
                                 className="w-full h-44 object-cover group-hover:opacity-90 transition"
                               />
                               <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded bg-emerald-500/90 text-[10px] font-bold text-zinc-950">
-                                Payment Proof ↗
+                                Payment Proof â†—
                               </span>
                             </a>
                           ) : null}
@@ -712,7 +747,7 @@ export default function TrustFooter() {
                           </span>
                           {item.amount ? (
                             <span className="text-xs font-bold text-emerald-400 shrink-0">
-                              ₹{Number(item.amount).toLocaleString('en-IN')}
+                              â‚¹{Number(item.amount).toLocaleString('en-IN')}
                             </span>
                           ) : null}
                         </div>
@@ -732,7 +767,7 @@ export default function TrustFooter() {
                               ) : null}
                             </div>
                             {item.buyer_feedback ? (
-                              <p className="text-xs text-zinc-200">“{item.buyer_feedback}”</p>
+                              <p className="text-xs text-zinc-200">â€œ{item.buyer_feedback}â€</p>
                             ) : null}
                           </div>
                         ) : null}
@@ -748,14 +783,14 @@ export default function TrustFooter() {
                               ) : null}
                             </div>
                             {item.seller_feedback ? (
-                              <p className="text-xs text-zinc-200">“{item.seller_feedback}”</p>
+                              <p className="text-xs text-zinc-200">â€œ{item.seller_feedback}â€</p>
                             ) : null}
                           </div>
                         ) : null}
 
                         <div className="flex items-center justify-between pt-2 mt-auto border-t border-zinc-800/80">
                           <span className="text-[11px] text-emerald-400 font-semibold">
-                            ✓ Admin Verified Deal
+                            âœ“ Admin Verified Deal
                           </span>
                           {isAdmin ? (
                             <div className="flex items-center gap-3">
@@ -940,7 +975,7 @@ export default function TrustFooter() {
           <div className="bg-zinc-950 text-white border border-zinc-800 rounded-2xl w-full max-w-5xl max-h-[92vh] overflow-y-auto p-5 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
               <div>
-                <h2 className="text-lg font-bold text-red-400">Admin Panel — Customer Complaints</h2>
+                <h2 className="text-lg font-bold text-red-400">Admin Panel â€” Customer Complaints</h2>
                 <p className="text-xs text-zinc-400">Manage all user complaints, update status, and send replies</p>
               </div>
               <div className="flex items-center gap-2">
@@ -1123,6 +1158,7 @@ export default function TrustFooter() {
           </div>
         </div>
       ) : null}
+          <AdminChatModal open={chatOpen} onClose={() => setChatOpen(false)} />
     </>
   );
 }
